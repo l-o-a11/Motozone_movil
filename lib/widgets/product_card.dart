@@ -70,23 +70,52 @@ class ProductCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: MotoColors.electricBlue.withOpacity(0.25),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: MotoColors.electricBlue.withOpacity(0.5),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: MotoColors.electricBlue.withOpacity(0.25),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: MotoColors.electricBlue.withOpacity(0.5),
+                        ),
+                      ),
+                      child: Text(
+                        product.badge,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFC7D2FE),
+                        ),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    product.badge,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFC7D2FE),
-                    ),
-                  ),
+                    if (product.has3dModel) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.cyanAccent.withOpacity(0.2),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.cyanAccent, width: 0.8),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.view_in_ar, size: 10, color: Colors.cyanAccent),
+                            SizedBox(width: 3),
+                            Text(
+                              '3D BLENDER',
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.cyanAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
                 if (product.discountPercent > 0)
                   Container(

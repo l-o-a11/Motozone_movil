@@ -12,6 +12,7 @@ enum RoadEntityType {
   oilSlick,
   turboOrb,
   shieldOrb,
+  coin,
 }
 
 class RoadEntity {
@@ -31,7 +32,9 @@ class RoadEntity {
   });
 
   bool get isCollectible =>
-      type == RoadEntityType.turboOrb || type == RoadEntityType.shieldOrb;
+      type == RoadEntityType.turboOrb ||
+      type == RoadEntityType.shieldOrb ||
+      type == RoadEntityType.coin;
 
   double get heightNorm {
     switch (type) {
@@ -45,9 +48,32 @@ class RoadEntity {
         return 0.065;
       case RoadEntityType.turboOrb:
       case RoadEntityType.shieldOrb:
+      case RoadEntityType.coin:
         return 0.055;
     }
   }
+}
+
+class ParticleEffect {
+  double x;
+  double y;
+  double vx;
+  double vy;
+  double life;
+  double maxLife;
+  Color color;
+  double size;
+
+  ParticleEffect({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.life,
+    required this.maxLife,
+    required this.color,
+    required this.size,
+  });
 }
 
 class MotoGameScreen extends StatefulWidget {
@@ -73,7 +99,7 @@ class _MotoGameScreenState extends State<MotoGameScreen>
   bool _hasShield = false;
   double _invulnTimer = 0.0;
   double _shakeTimer = 0.0;
-  double _nitroCharge = 0.35;
+  double _nitroCharge = 0.40;
   double _nitroActiveTimer = 0.0;
 
   double _roadScroll = 0.0;
@@ -81,10 +107,17 @@ class _MotoGameScreenState extends State<MotoGameScreen>
   double _distanceMeters = 0.0;
   int _score = 0;
   int _dodgedCount = 0;
+  int _coinsCollected = 0;
+  int _comboMultiplier = 1;
+  double _comboTimer = 0.0;
+  String _floatingMessage = '';
+  double _floatingMsgTimer = 0.0;
+
   int _nextEntityId = 1;
   Duration? _lastElapsed;
 
   final List<RoadEntity> _entities = [];
+  final List<ParticleEffect> _particles = [];
 
   @override
   void initState() {
@@ -99,12 +132,12 @@ class _MotoGameScreenState extends State<MotoGameScreen>
   }
 
   double get _currentSpeedFactor {
-    final base = 1.0 + (_distanceMeters / 520.0).clamp(0.0, 1.5);
-    return _nitroActiveTimer > 0 ? base * 1.45 : base;
+    final base = 1.0 + (_distanceMeters / 480.0).clamp(0.0, 1.8);
+    return _nitroActiveTimer > 0 ? base * 1.55 : base;
   }
 
   int get _displayKmh {
-    return (88 * _currentSpeedFactor).round().clamp(88, 255);
+    return (95 * _currentSpeedFactor).round().clamp(95, 290);
   }
 
   void _startGame() {
@@ -119,14 +152,20 @@ class _MotoGameScreenState extends State<MotoGameScreen>
       _hasShield = false;
       _invulnTimer = 0.0;
       _shakeTimer = 0.0;
-      _nitroCharge = 0.4;
+      _nitroCharge = 0.5;
       _nitroActiveTimer = 0.0;
       _roadScroll = 0.0;
-      _spawnTimer = 0.35;
+      _spawnTimer = 0.3;
       _distanceMeters = 0.0;
       _score = 0;
       _dodgedCount = 0;
+      _coinsCollected = 0;
+      _comboMultiplier = 1;
+      _comboTimer = 0.0;
+      _floatingMessage = '';
+      _floatingMsgTimer = 0.0;
       _entities.clear();
+      _particles.clear();
       _lastElapsed = null;
     });
     if (!_ticker.isActive) {
@@ -155,11 +194,43 @@ class _MotoGameScreenState extends State<MotoGameScreen>
 
   void _activateNitro() {
     if (!_isPlaying || _isPaused || _isGameOver) return;
-    if (_nitroCharge >= 0.5 && _nitroActiveTimer <= 0) {
+    if (_nitroCharge >= 0.45 && _nitroActiveTimer <= 0) {
       setState(() {
         _nitroCharge = 0.0;
-        _nitroActiveTimer = 2.6;
+        _nitroActiveTimer = 2.8;
+        _showFloatingText('¡NITRO 300 KM/H!');
+        _spawnExplosionParticles(
+          0.5,
+          0.8,
+          Colors.cyanAccent,
+          count: 24,
+        );
       });
+    }
+  }
+
+  void _showFloatingText(String msg) {
+    _floatingMessage = msg;
+    _floatingMsgTimer = 1.2;
+  }
+
+  void _spawnExplosionParticles(double normX, double normY, Color color,
+      {int count = 16}) {
+    for (int i = 0; i < count; i++) {
+      final angle = _rng.nextDouble() * math.pi * 2;
+      final speed = 0.15 + _rng.nextDouble() * 0.4;
+      _particles.add(
+        ParticleEffect(
+          x: normX,
+          y: normY,
+          vx: math.cos(angle) * speed,
+          vy: math.sin(angle) * speed,
+          life: 0.0,
+          maxLife: 0.4 + _rng.nextDouble() * 0.35,
+          color: color,
+          size: 3.0 + _rng.nextDouble() * 5.0,
+        ),
+      );
     }
   }
 
@@ -179,52 +250,91 @@ class _MotoGameScreenState extends State<MotoGameScreen>
       final speed = _currentSpeedFactor;
 
       final diff = _targetLane - _currentLanePos;
-      _currentLanePos += diff * math.min(1.0, dt * 13.0);
-      _bikeTilt = diff * 0.32;
+      _currentLanePos += diff * math.min(1.0, dt * 14.0);
+      _bikeTilt = diff * 0.38;
 
-      _roadScroll = (_roadScroll + dt * 0.85 * speed) % 1.0;
-      _distanceMeters += dt * 26.0 * speed;
-      _score = _distanceMeters.round() + (_dodgedCount * 15);
+      _roadScroll = (_roadScroll + dt * 0.95 * speed) % 1.0;
+      _distanceMeters += dt * 28.0 * speed;
+
+      if (_comboTimer > 0) {
+        _comboTimer -= dt;
+        if (_comboTimer <= 0) _comboMultiplier = 1;
+      }
+
+      if (_floatingMsgTimer > 0) {
+        _floatingMsgTimer -= dt;
+      }
+
+      _score = _distanceMeters.round() +
+          (_dodgedCount * 20 * _comboMultiplier) +
+          (_coinsCollected * 50);
 
       if (_invulnTimer > 0) _invulnTimer = math.max(0.0, _invulnTimer - dt);
       if (_shakeTimer > 0) _shakeTimer = math.max(0.0, _shakeTimer - dt);
       if (_nitroActiveTimer > 0) {
         _nitroActiveTimer = math.max(0.0, _nitroActiveTimer - dt);
       } else {
-        _nitroCharge = math.min(1.0, _nitroCharge + dt * 0.045);
+        _nitroCharge = math.min(1.0, _nitroCharge + dt * 0.05);
       }
 
       _spawnTimer -= dt * speed;
       if (_spawnTimer <= 0) {
         _spawnWave();
-        _spawnTimer = math.max(0.55, 1.15 - (_distanceMeters / 1600.0)) +
-            _rng.nextDouble() * 0.3;
+        _spawnTimer = math.max(0.50, 1.10 - (_distanceMeters / 1500.0)) +
+            _rng.nextDouble() * 0.28;
+      }
+
+      for (int i = _particles.length - 1; i >= 0; i--) {
+        final p = _particles[i];
+        p.life += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life >= p.maxLife) {
+          _particles.removeAt(i);
+        }
       }
 
       const playerY = 0.80;
-      const playerHalfH = 0.052;
+      const playerHalfH = 0.055;
 
       for (int i = _entities.length - 1; i >= 0; i--) {
         final ent = _entities[i];
-        ent.y += dt * 0.56 * speed * ent.speedFactor;
+        ent.y += dt * 0.58 * speed * ent.speedFactor;
 
-        if (!ent.isCollectible && !ent.countedDodged && ent.y > playerY + 0.09) {
+        if (!ent.isCollectible && !ent.countedDodged && ent.y > playerY + 0.08) {
           ent.countedDodged = true;
           _dodgedCount++;
+          if ((_currentLanePos - ent.lane).abs() < 0.65) {
+            _comboMultiplier = math.min(5, _comboMultiplier + 1);
+            _comboTimer = 2.5;
+            _showFloatingText('¡ESQUIVE PRO x$_comboMultiplier!');
+          }
         }
 
-        final sameLane = (_currentLanePos - ent.lane).abs() < 0.42;
+        final sameLane = (_currentLanePos - ent.lane).abs() < 0.44;
         final entHalfH = ent.heightNorm * 0.5;
-        final overlapY = (ent.y - playerY).abs() < (playerHalfH + entHalfH * 0.78);
+        final overlapY = (ent.y - playerY).abs() < (playerHalfH + entHalfH * 0.80);
 
         if (sameLane && overlapY) {
           if (ent.isCollectible) {
             if (ent.type == RoadEntityType.turboOrb) {
-              _nitroCharge = math.min(1.0, _nitroCharge + 0.38);
-              _dodgedCount += 3;
-            } else {
+              _nitroCharge = math.min(1.0, _nitroCharge + 0.45);
+              _showFloatingText('+TURBO NITRO');
+            } else if (ent.type == RoadEntityType.shieldOrb) {
               _hasShield = true;
+              _showFloatingText('ESCUDO ACTIVADO');
+            } else if (ent.type == RoadEntityType.coin) {
+              _coinsCollected++;
+              _showFloatingText('+50 PTS REPUESTO');
             }
+            _spawnExplosionParticles(
+              0.5,
+              0.8,
+              ent.type == RoadEntityType.coin
+                  ? Colors.amber
+                  : MotoColors.electricBlue,
+              count: 12,
+            );
             _entities.removeAt(i);
             continue;
           } else if (_nitroActiveTimer <= 0 && _invulnTimer <= 0) {
@@ -232,10 +342,13 @@ class _MotoGameScreenState extends State<MotoGameScreen>
             if (_hasShield) {
               _hasShield = false;
               _invulnTimer = 1.0;
+              _spawnExplosionParticles(0.5, 0.8, Colors.cyan, count: 20);
+              _showFloatingText('¡ESCUDO ABSORBIÓ IMPACTO!');
             } else {
               _lives--;
               _invulnTimer = 1.35;
-              _shakeTimer = 0.32;
+              _shakeTimer = 0.35;
+              _spawnExplosionParticles(0.5, 0.8, Colors.orangeAccent, count: 26);
               if (_lives <= 0) {
                 _triggerGameOver();
                 return;
@@ -254,23 +367,23 @@ class _MotoGameScreenState extends State<MotoGameScreen>
 
   void _spawnWave() {
     final lanes = [0, 1, 2]..shuffle(_rng);
-    final obstacleCount = (_distanceMeters > 180 && _rng.nextDouble() < 0.45) ? 2 : 1;
+    final obstacleCount = (_distanceMeters > 150 && _rng.nextDouble() < 0.48) ? 2 : 1;
 
     for (int i = 0; i < obstacleCount; i++) {
       final typeRoll = _rng.nextDouble();
       late RoadEntityType type;
       double speedFactor = 1.0;
 
-      if (typeRoll < 0.34) {
+      if (typeRoll < 0.32) {
         type = RoadEntityType.car;
         speedFactor = 0.72;
-      } else if (typeRoll < 0.52) {
+      } else if (typeRoll < 0.50) {
         type = RoadEntityType.truck;
-        speedFactor = 0.62;
-      } else if (typeRoll < 0.72) {
+        speedFactor = 0.60;
+      } else if (typeRoll < 0.70) {
         type = RoadEntityType.pothole;
         speedFactor = 1.0;
-      } else if (typeRoll < 0.88) {
+      } else if (typeRoll < 0.86) {
         type = RoadEntityType.coneBarrier;
         speedFactor = 1.0;
       } else {
@@ -290,14 +403,22 @@ class _MotoGameScreenState extends State<MotoGameScreen>
     }
 
     final freeLane = lanes.last;
-    if (_rng.nextDouble() < 0.36) {
+    final itemRoll = _rng.nextDouble();
+    if (itemRoll < 0.45) {
+      late RoadEntityType collectibleType;
+      if (itemRoll < 0.22) {
+        collectibleType = RoadEntityType.coin;
+      } else if (itemRoll < 0.36 && !_hasShield) {
+        collectibleType = RoadEntityType.shieldOrb;
+      } else {
+        collectibleType = RoadEntityType.turboOrb;
+      }
+
       _entities.add(
         RoadEntity(
           id: _nextEntityId++,
           lane: freeLane,
-          type: _rng.nextDouble() < 0.25 && !_hasShield
-              ? RoadEntityType.shieldOrb
-              : RoadEntityType.turboOrb,
+          type: collectibleType,
           y: -0.18,
           speedFactor: 1.0,
         ),
@@ -316,7 +437,7 @@ class _MotoGameScreenState extends State<MotoGameScreen>
   @override
   Widget build(BuildContext context) {
     final store = MotoStoreProvider.of(context);
-    final shakeX = _shakeTimer > 0 ? math.sin(_shakeTimer * 55) * 7.0 : 0.0;
+    final shakeX = _shakeTimer > 0 ? math.sin(_shakeTimer * 55) * 8.0 : 0.0;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
@@ -326,9 +447,9 @@ class _MotoGameScreenState extends State<MotoGameScreen>
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              color: MotoColors.cardSurface.withOpacity(0.92),
+              color: MotoColors.cardSurface.withOpacity(0.94),
               border: Border.all(
-                color: MotoColors.electricBlue.withOpacity(0.45),
+                color: MotoColors.electricBlue.withOpacity(0.55),
               ),
             ),
             child: Row(
@@ -337,16 +458,39 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'PTS $_score',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          'PTS $_score',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                        if (_comboMultiplier > 1) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.amber,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'x$_comboMultiplier',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     Text(
-                      '${_distanceMeters.round()} m · $_displayKmh km/h',
+                      '${_distanceMeters.round()} m · $_displayKmh km/h · 🪙 $_coinsCollected',
                       style: const TextStyle(
                         fontSize: 11,
                         color: Color(0xFFA5B4FC),
@@ -410,23 +554,51 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                         fit: StackFit.expand,
                         children: [
                           CustomPaint(
-                            painter: _HighwayGamePainter(
+                            painter: _3DHighwayGamePainter(
                               roadScroll: _roadScroll,
                               currentLanePos: _currentLanePos,
                               bikeTilt: _bikeTilt,
                               entities: _entities,
+                              particles: _particles,
                               hasShield: _hasShield,
                               nitroActive: _nitroActiveTimer > 0,
                               blinkOff: _invulnTimer > 0 &&
                                   ((_invulnTimer * 16).floor().isOdd),
                             ),
                           ),
+                          if (_floatingMsgTimer > 0)
+                            Positioned(
+                              top: 40,
+                              left: 0,
+                              right: 0,
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(0.75),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: MotoColors.electricBlue,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _floatingMessage,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (!_isPlaying && !_isGameOver)
                             _GameOverlayCard(
-                              title: 'MOTO RUSH 3 CARRILES',
+                              title: 'MOTO RUSH 3D SUPERBIKE',
                               subtitle:
-                                  'Esquiva carros, camiones, huecos y daños en la carretera con la Agusta Bravo 1000 RR.\n\nDesliza o toca los carriles para cambiar de vía.',
-                              buttonLabel: 'ARRANCAR EN PISTA',
+                                  'Pilotea la Agusta Bravo 1000 RR (moto.blend 3D) en pista de alta velocidad.\n\nEsquiva tráfico, junta repuestos 🪙 y activa Nitro para batir tu récord.',
+                              buttonLabel: 'ARRANCAR MOTOR 3D',
                               bestScore: store.bestGameScore,
                               onPressed: _startGame,
                             ),
@@ -440,9 +612,9 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                             ),
                           if (_isGameOver)
                             _GameOverlayCard(
-                              title: 'FIN DEL RECORRIDO',
+                              title: 'FIN DEL RECORRIDO 3D',
                               subtitle:
-                                  'Puntaje: $_score pts\nDistancia: ${_distanceMeters.round()} m · Obstáculos esquivados: $_dodgedCount',
+                                  'Puntaje Final: $_score pts\nDistancia: ${_distanceMeters.round()} m · Repuestos: 🪙 $_coinsCollected\nVehículos esquivados: $_dodgedCount',
                               buttonLabel: 'VOLVER A RODAR',
                               bestScore: math.max(store.bestGameScore, _score),
                               onPressed: _startGame,
@@ -470,14 +642,15 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                   ),
                   onPressed: () => _moveLane(-1),
                   icon: const Icon(Icons.chevron_left),
-                  label: const Text('IZQ', style: TextStyle(fontWeight: FontWeight.w900)),
+                  label: const Text('IZQ',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _nitroCharge >= 0.5
+                    backgroundColor: _nitroCharge >= 0.45
                         ? MotoColors.electricBlue
                         : Colors.white12,
                     foregroundColor: Colors.white,
@@ -489,9 +662,10 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                   onPressed: _activateNitro,
                   child: Text(
                     _nitroActiveTimer > 0
-                        ? 'NITRO ON!'
+                        ? 'NITRO ACTIVE!'
                         : 'NITRO ${(_nitroCharge * 100).round()}%',
-                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 12),
                   ),
                 ),
               ),
@@ -508,7 +682,8 @@ class _MotoGameScreenState extends State<MotoGameScreen>
                   ),
                   onPressed: () => _moveLane(1),
                   icon: const Icon(Icons.chevron_right),
-                  label: const Text('DER', style: TextStyle(fontWeight: FontWeight.w900)),
+                  label: const Text('DER',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
             ],
@@ -537,7 +712,7 @@ class _GameOverlayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: MotoColors.voidBlack.withOpacity(0.78),
+      color: MotoColors.voidBlack.withOpacity(0.82),
       alignment: Alignment.center,
       padding: const EdgeInsets.all(24),
       child: Container(
@@ -545,17 +720,19 @@ class _GameOverlayCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
           color: MotoColors.cardSurface,
-          border: Border.all(color: MotoColors.electricBlue, width: 1.4),
+          border: Border.all(color: MotoColors.electricBlue, width: 1.5),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.sports_motorsports, color: MotoColors.electricBlue, size: 42),
+            const Icon(Icons.two_wheeler,
+                color: MotoColors.electricBlue, size: 46),
             const SizedBox(height: 10),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+              style: const TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             Text(
@@ -598,20 +775,22 @@ class _GameOverlayCard extends StatelessWidget {
   }
 }
 
-class _HighwayGamePainter extends CustomPainter {
+class _3DHighwayGamePainter extends CustomPainter {
   final double roadScroll;
   final double currentLanePos;
   final double bikeTilt;
   final List<RoadEntity> entities;
+  final List<ParticleEffect> particles;
   final bool hasShield;
   final bool nitroActive;
   final bool blinkOff;
 
-  _HighwayGamePainter({
+  _3DHighwayGamePainter({
     required this.roadScroll,
     required this.currentLanePos,
     required this.bikeTilt,
     required this.entities,
+    required this.particles,
     required this.hasShield,
     required this.nitroActive,
     required this.blinkOff,
@@ -619,133 +798,196 @@ class _HighwayGamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF0A091A),
+    final skyGradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        const Color(0xFF020617),
+        const Color(0xFF0F172A),
+      ],
     );
-
-    final roadLeft = size.width * 0.08;
-    final roadWidth = size.width * 0.84;
-    final roadRight = roadLeft + roadWidth;
-    final laneWidth = roadWidth / 3;
-
     canvas.drawRect(
-      Rect.fromLTWH(roadLeft, 0, roadWidth, size.height),
-      Paint()..color = const Color(0xFF12132B),
+        Offset.zero & size, Paint()..shader = skyGradient.createShader(Offset.zero & size));
+
+    final horizonY = size.height * 0.28;
+    final vanishingX = size.width * 0.50;
+
+    final topWidth = size.width * 0.18;
+    final bottomWidth = size.width * 0.92;
+
+    final roadPath = Path()
+      ..moveTo(vanishingX - topWidth / 2, horizonY)
+      ..lineTo(vanishingX + topWidth / 2, horizonY)
+      ..lineTo(vanishingX + bottomWidth / 2, size.height)
+      ..lineTo(vanishingX - bottomWidth / 2, size.height)
+      ..close();
+
+    final roadGradient = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        const Color(0xFF1E1B4B),
+        const Color(0xFF020617),
+      ],
     );
+    canvas.drawPath(roadPath, Paint()..shader = roadGradient.createShader(roadPath.getBounds()));
 
     final borderPaint = Paint()
       ..color = MotoColors.electricBlue
       ..strokeWidth = 3.5;
-    canvas.drawLine(Offset(roadLeft, 0), Offset(roadLeft, size.height), borderPaint);
-    canvas.drawLine(Offset(roadRight, 0), Offset(roadRight, size.height), borderPaint);
+    canvas.drawLine(
+      Offset(vanishingX - topWidth / 2, horizonY),
+      Offset(vanishingX - bottomWidth / 2, size.height),
+      borderPaint,
+    );
+    canvas.drawLine(
+      Offset(vanishingX + topWidth / 2, horizonY),
+      Offset(vanishingX + bottomWidth / 2, size.height),
+      borderPaint,
+    );
+
+    for (int i = 0; i < 8; i++) {
+      final yProgress = (i / 8.0 + roadScroll * 0.12) % 1.0;
+      final curY = horizonY + yProgress * (size.height - horizonY);
+      final curW = topWidth + yProgress * (bottomWidth - topWidth);
+      final leftX = vanishingX - curW / 2;
+      final rightX = vanishingX + curW / 2;
+
+      final postPaint = Paint()
+        ..color = MotoColors.electricBlue.withOpacity(0.35 + yProgress * 0.45)
+        ..strokeWidth = 2.0;
+      canvas.drawLine(Offset(leftX - 8, curY), Offset(leftX - 8, curY - 14 * yProgress), postPaint);
+      canvas.drawLine(Offset(rightX + 8, curY), Offset(rightX + 8, curY - 14 * yProgress), postPaint);
+    }
 
     final dashPaint = Paint()
-      ..color = Colors.white.withOpacity(0.45)
-      ..strokeWidth = 2.5;
-    const dashLen = 28.0;
-    const gap = 24.0;
-    const period = dashLen + gap;
-    final offset = roadScroll * period;
+      ..color = Colors.white.withOpacity(0.55)
+      ..strokeWidth = 2.2;
 
     for (int divider = 1; divider <= 2; divider++) {
-      final x = roadLeft + laneWidth * divider;
-      for (double y = -period + offset; y < size.height; y += period) {
-        canvas.drawLine(Offset(x, y), Offset(x, y + dashLen), dashPaint);
+      final laneFrac = divider / 3.0;
+      for (double yFrac = 0.0; yFrac < 1.0; yFrac += 0.08) {
+        final f1 = (yFrac + roadScroll * 0.08) % 1.0;
+        final f2 = (f1 + 0.04).clamp(0.0, 1.0);
+
+        final y1 = horizonY + f1 * (size.height - horizonY);
+        final y2 = horizonY + f2 * (size.height - horizonY);
+
+        final w1 = topWidth + f1 * (bottomWidth - topWidth);
+        final w2 = topWidth + f2 * (bottomWidth - topWidth);
+
+        final x1 = (vanishingX - w1 / 2) + w1 * laneFrac;
+        final x2 = (vanishingX - w2 / 2) + w2 * laneFrac;
+
+        canvas.drawLine(Offset(x1, y1), Offset(x2, y2), dashPaint);
       }
     }
 
     for (final ent in entities) {
-      final cx = roadLeft + (ent.lane + 0.5) * laneWidth;
-      final cy = ent.y * size.height;
-      _drawEntity(canvas, ent, cx, cy, laneWidth, size.height);
+      final yFrac = ent.y.clamp(0.0, 1.2);
+      final curY = horizonY + yFrac * (size.height - horizonY);
+      final curW = topWidth + yFrac * (bottomWidth - topWidth);
+      final laneCenterFrac = (ent.lane + 0.5) / 3.0;
+      final cx = (vanishingX - curW / 2) + curW * laneCenterFrac;
+
+      _draw3DEntity(canvas, ent, cx, curY, curW / 3.0, size.height, yFrac);
+    }
+
+    for (final p in particles) {
+      final px = p.x * size.width;
+      final py = p.y * size.height;
+      final alpha = (1.0 - (p.life / p.maxLife)).clamp(0.0, 1.0);
+      canvas.drawCircle(
+        Offset(px, py),
+        p.size,
+        Paint()..color = p.color.withOpacity(alpha),
+      );
     }
 
     if (!blinkOff) {
-      final px = roadLeft + (currentLanePos + 0.5) * laneWidth;
-      final py = size.height * 0.80;
-      _drawPlayerBike(canvas, px, py);
+      final yFrac = 0.82;
+      final curY = horizonY + yFrac * (size.height - horizonY);
+      final curW = topWidth + yFrac * (bottomWidth - topWidth);
+      final laneCenterFrac = (currentLanePos + 0.5) / 3.0;
+      final px = (vanishingX - curW / 2) + curW * laneCenterFrac;
+
+      _drawAgustaBravo3DBike(canvas, px, curY, bikeTilt, curW / 3.0);
+    }
+
+    if (nitroActive) {
+      final speedLinePaint = Paint()
+        ..color = Colors.cyanAccent.withOpacity(0.25)
+        ..strokeWidth = 1.8;
+      final rng = math.Random(12);
+      for (int i = 0; i < 16; i++) {
+        final x = rng.nextDouble() * size.width;
+        final y1 = rng.nextDouble() * size.height;
+        canvas.drawLine(Offset(x, y1), Offset(x, y1 + 45), speedLinePaint);
+      }
     }
   }
 
-  void _drawEntity(
+  void _draw3DEntity(
     Canvas canvas,
     RoadEntity ent,
     double cx,
     double cy,
     double laneWidth,
     double height,
+    double scaleFrac,
   ) {
-    final w = laneWidth * 0.58;
-    final h = ent.heightNorm * height;
+    final w = laneWidth * 0.72;
+    final h = ent.heightNorm * height * (0.4 + scaleFrac * 0.6);
 
     switch (ent.type) {
       case RoadEntityType.car:
         final rect = RRect.fromRectAndRadius(
           Rect.fromCenter(center: Offset(cx, cy), width: w, height: h),
-          const Radius.circular(10),
+          const Radius.circular(8),
         );
-        canvas.drawRRect(rect, Paint()..color = const Color(0xFF28356E));
+        canvas.drawRRect(rect, Paint()..color = const Color(0xFF1E293B));
         canvas.drawRRect(
           rect,
           Paint()
-            ..color = Colors.white38
+            ..color = MotoColors.electricBlue
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy), width: w * 0.72, height: h * 0.45),
-            const Radius.circular(6),
-          ),
-          Paint()..color = const Color(0xFF080616),
+            ..strokeWidth = 1.4,
         );
         canvas.drawRect(
-          Rect.fromLTWH(cx - w * 0.38, cy + h * 0.4, w * 0.22, 4),
+          Rect.fromLTWH(cx - w * 0.38, cy + h * 0.35, w * 0.22, 5),
           Paint()..color = Colors.redAccent,
         );
         canvas.drawRect(
-          Rect.fromLTWH(cx + w * 0.16, cy + h * 0.4, w * 0.22, 4),
+          Rect.fromLTWH(cx + w * 0.16, cy + h * 0.35, w * 0.22, 5),
           Paint()..color = Colors.redAccent,
         );
         break;
 
       case RoadEntityType.truck:
         final rect = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, cy), width: w * 1.08, height: h),
+          Rect.fromCenter(center: Offset(cx, cy), width: w * 1.1, height: h),
           const Radius.circular(8),
         );
         canvas.drawRRect(rect, Paint()..color = const Color(0xFF334155));
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(
-              center: Offset(cx, cy + h * 0.28),
-              width: w * 0.9,
-              height: h * 0.26,
-            ),
-            const Radius.circular(5),
-          ),
-          Paint()..color = const Color(0xFF1E293B),
-        );
         canvas.drawRect(
-          Rect.fromLTWH(cx - w * 0.42, cy + h * 0.43, w * 0.24, 4),
+          Rect.fromLTWH(cx - w * 0.42, cy + h * 0.4, w * 0.24, 6),
           Paint()..color = Colors.red,
         );
         canvas.drawRect(
-          Rect.fromLTWH(cx + w * 0.18, cy + h * 0.43, w * 0.24, 4),
+          Rect.fromLTWH(cx + w * 0.18, cy + h * 0.4, w * 0.24, 6),
           Paint()..color = Colors.red,
         );
         break;
 
       case RoadEntityType.pothole:
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.95, height: h * 0.92),
-          Paint()..color = const Color(0xFF04030A),
+          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.9, height: h * 0.8),
+          Paint()..color = const Color(0xFF020617),
         );
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.95, height: h * 0.92),
+          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.9, height: h * 0.8),
           Paint()
-            ..color = Colors.amberAccent.withOpacity(0.75)
+            ..color = Colors.amberAccent
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2,
         );
@@ -754,66 +996,59 @@ class _HighwayGamePainter extends CustomPainter {
       case RoadEntityType.coneBarrier:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy), width: w * 0.96, height: h * 0.55),
-            const Radius.circular(5),
+            Rect.fromCenter(center: Offset(cx, cy), width: w * 0.9, height: h * 0.6),
+            const Radius.circular(4),
           ),
-          Paint()..color = Colors.deepOrangeAccent,
-        );
-        canvas.drawRect(
-          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.65, height: 5),
-          Paint()..color = Colors.white,
+          Paint()..color = Colors.deepOrange,
         );
         break;
 
       case RoadEntityType.oilSlick:
         canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.9, height: h * 0.85),
-          Paint()..color = const Color(0xCC000000),
-        );
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx - 6, cy - 3), width: w * 0.35, height: h * 0.3),
-          Paint()..color = MotoColors.electricBlue.withOpacity(0.45),
+          Rect.fromCenter(center: Offset(cx, cy), width: w * 0.9, height: h * 0.8),
+          Paint()..color = Colors.black.withOpacity(0.85),
         );
         break;
 
       case RoadEntityType.turboOrb:
+        canvas.drawCircle(Offset(cx, cy), 14 * scaleFrac,
+            Paint()..color = MotoColors.electricBlue.withOpacity(0.4));
         canvas.drawCircle(
-          Offset(cx, cy),
-          14,
-          Paint()..color = MotoColors.electricBlue.withOpacity(0.35),
-        );
-        canvas.drawCircle(
-          Offset(cx, cy),
-          8,
-          Paint()..color = MotoColors.electricBlue,
-        );
+            Offset(cx, cy), 8 * scaleFrac, Paint()..color = MotoColors.electricBlue);
         break;
 
       case RoadEntityType.shieldOrb:
+        canvas.drawCircle(Offset(cx, cy), 14 * scaleFrac,
+            Paint()..color = Colors.cyanAccent.withOpacity(0.4));
         canvas.drawCircle(
-          Offset(cx, cy),
-          14,
-          Paint()..color = Colors.cyanAccent.withOpacity(0.3),
-        );
+            Offset(cx, cy), 8 * scaleFrac, Paint()..color = Colors.cyanAccent);
+        break;
+
+      case RoadEntityType.coin:
+        canvas.drawCircle(Offset(cx, cy), 13 * scaleFrac,
+            Paint()..color = Colors.amber.withOpacity(0.4));
         canvas.drawCircle(
-          Offset(cx, cy),
-          8,
-          Paint()..color = Colors.cyanAccent,
-        );
+            Offset(cx, cy), 7.5 * scaleFrac, Paint()..color = Colors.amberAccent);
         break;
     }
   }
 
-  void _drawPlayerBike(Canvas canvas, double px, double py) {
+  void _drawAgustaBravo3DBike(
+    Canvas canvas,
+    double px,
+    double py,
+    double tilt,
+    double laneWidth,
+  ) {
     canvas.save();
     canvas.translate(px, py);
-    canvas.rotate(bikeTilt);
+    canvas.rotate(tilt);
 
     final beam = Path()
-      ..moveTo(-5, -24)
-      ..lineTo(-24, -85)
-      ..lineTo(24, -85)
-      ..lineTo(5, -24)
+      ..moveTo(-6, -26)
+      ..lineTo(-32, -110)
+      ..lineTo(32, -110)
+      ..lineTo(6, -26)
       ..close();
     canvas.drawPath(
       beam,
@@ -822,71 +1057,94 @@ class _HighwayGamePainter extends CustomPainter {
           begin: Alignment.bottomCenter,
           end: Alignment.topCenter,
           colors: [
-            MotoColors.electricBlue.withOpacity(0.45),
+            MotoColors.electricBlue.withOpacity(0.55),
             Colors.transparent,
           ],
-        ).createShader(const Rect.fromLTWH(-24, -85, 48, 65)),
+        ).createShader(const Rect.fromLTWH(-32, -110, 64, 84)),
     );
 
     if (nitroActive) {
       canvas.drawOval(
-        Rect.fromCenter(center: const Offset(0, 32), width: 14, height: 26),
-        Paint()..color = Colors.cyanAccent.withOpacity(0.85),
+        Rect.fromCenter(center: const Offset(0, 36), width: 16, height: 32),
+        Paint()..color = Colors.cyanAccent.withOpacity(0.9),
       );
     }
 
     if (hasShield) {
       canvas.drawCircle(
         Offset.zero,
-        34,
+        42,
         Paint()
-          ..color = Colors.cyanAccent.withOpacity(0.7)
+          ..color = Colors.cyanAccent
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5,
+          ..strokeWidth = 2.8,
       );
     }
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-5, -28, 10, 14),
-        const Radius.circular(3),
+        const Rect.fromLTWH(-7, 18, 14, 22),
+        const Radius.circular(4),
       ),
-      Paint()..color = Colors.black,
+      Paint()..color = const Color(0xFF0F172A),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(-6, 14, 12, 16),
-        const Radius.circular(3),
-      ),
-      Paint()..color = Colors.black,
+
+    canvas.drawRect(
+      const Rect.fromLTWH(-12, 28, 5, 4),
+      Paint()..color = Colors.amber,
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(-6, 28, 5, 4),
+      Paint()..color = Colors.amber,
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(1, 28, 5, 4),
+      Paint()..color = Colors.amber,
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(7, 28, 5, 4),
+      Paint()..color = Colors.amber,
     );
 
     final body = Path()
-      ..moveTo(0, -24)
-      ..lineTo(12, -8)
-      ..lineTo(10, 16)
-      ..lineTo(0, 22)
-      ..lineTo(-10, 16)
-      ..lineTo(-12, -8)
+      ..moveTo(0, -32)
+      ..lineTo(16, -10)
+      ..lineTo(14, 20)
+      ..lineTo(0, 28)
+      ..lineTo(-14, 20)
+      ..lineTo(-16, -10)
       ..close();
-    canvas.drawPath(body, Paint()..color = MotoColors.darkBlue);
+    canvas.drawPath(body, Paint()..color = const Color(0xFFDC2626));
     canvas.drawPath(
       body,
       Paint()
         ..color = MotoColors.electricBlue
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
+        ..strokeWidth = 2.2,
     );
 
-    canvas.drawCircle(const Offset(0, 2), 7.5, Paint()..color = Colors.white);
+    final wingletLeft = Path()
+      ..moveTo(-16, -10)
+      ..lineTo(-26, -14)
+      ..lineTo(-22, -2)
+      ..close();
+    final wingletRight = Path()
+      ..moveTo(16, -10)
+      ..lineTo(26, -14)
+      ..lineTo(22, -2)
+      ..close();
+    canvas.drawPath(wingletLeft, Paint()..color = const Color(0xFF334155));
+    canvas.drawPath(wingletRight, Paint()..color = const Color(0xFF334155));
+
+    canvas.drawCircle(const Offset(0, 0), 8.5, Paint()..color = Colors.white);
     canvas.drawArc(
-      Rect.fromCircle(center: const Offset(0, 2), radius: 7.5),
-      -2.3,
-      1.5,
+      Rect.fromCircle(center: const Offset(0, 0), radius: 8.5),
+      -2.4,
+      1.6,
       false,
       Paint()
         ..color = MotoColors.electricBlue
-        ..strokeWidth = 2.5
+        ..strokeWidth = 3.0
         ..style = PaintingStyle.stroke,
     );
 
@@ -894,5 +1152,5 @@ class _HighwayGamePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _HighwayGamePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _3DHighwayGamePainter oldDelegate) => true;
 }

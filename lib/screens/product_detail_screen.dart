@@ -3,6 +3,7 @@ import '../data/moto_data.dart';
 import '../models/product.dart';
 import '../state/moto_store.dart';
 import '../theme/moto_theme.dart';
+import '../widgets/blend_model_card.dart';
 import '../widgets/fluid_background.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -70,6 +71,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     p.description,
                     style: const TextStyle(fontSize: 14, color: Colors.white70),
                   ),
+                  if (p.has3dModel) ...[
+                    const SizedBox(height: 14),
+                    BlendModelViewerCard(
+                      modelName: p.blendModelFile!,
+                      modelPath: p.blendModelPath!,
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Text(
                     'Modelos compatibles: ${p.compatibleModels.join(' · ')}',

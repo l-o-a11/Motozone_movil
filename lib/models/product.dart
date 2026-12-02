@@ -25,6 +25,8 @@ class MotoProduct {
   final String badge;
   final String description;
   final List<ProductSpec> specs;
+  final String? blendModelFile;
+  final String? blendModelPath;
 
   const MotoProduct({
     required this.id,
@@ -46,5 +48,9 @@ class MotoProduct {
     required this.badge,
     required this.description,
     required this.specs,
+    this.blendModelFile,
+    this.blendModelPath,
   });
+
+  bool get has3dModel => blendModelFile != null && blendModelFile!.isNotEmpty;
 }

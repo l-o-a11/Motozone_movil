@@ -3,6 +3,7 @@ import '../data/moto_data.dart';
 import '../models/motorcycle_part.dart';
 import '../state/moto_store.dart';
 import '../theme/moto_theme.dart';
+import '../widgets/blend_model_card.dart';
 import 'product_detail_screen.dart';
 
 class ExplorerScreen extends StatefulWidget {
@@ -95,6 +96,13 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     part.description,
                     style: const TextStyle(fontSize: 12, color: Colors.white70),
                   ),
+                  if (matchingProducts.any((p) => p.has3dModel)) ...[
+                    const SizedBox(height: 8),
+                    BlendModelViewerCard(
+                      modelName: matchingProducts.firstWhere((p) => p.has3dModel).blendModelFile!,
+                      modelPath: matchingProducts.firstWhere((p) => p.has3dModel).blendModelPath!,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Text(
                     'Repuestos disponibles (${matchingProducts.length})',

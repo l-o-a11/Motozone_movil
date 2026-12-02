@@ -9,6 +9,8 @@ class MotorcycleModel {
   final String modelLabel;
   final String power;
   final String weight;
+  final String? blendModelFile;
+  final String? blendModelPath;
 
   const MotorcycleModel({
     required this.id,
@@ -21,5 +23,9 @@ class MotorcycleModel {
     required this.modelLabel,
     required this.power,
     required this.weight,
+    this.blendModelFile,
+    this.blendModelPath,
   });
+
+  bool get has3dModel => blendModelFile != null && blendModelFile!.isNotEmpty;
 }
