@@ -1,56 +1,98 @@
-name: Release APK
-
+name: Motozone Android Release
 on:
   push:
-    tags:
-      - 'v*'
-
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency:
+  group: motozone-release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-release:
-    name: Build Release APK
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
         with:
-          distribution: 'zulu'
-          java-version: '17'
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.x'
-          channel: 'stable'
-          cache: true
-
-      - name: Create key.properties and Keystore from Secrets
+          fetch-depth: 0
+      - name: Validate tag and prevent duplicate releases
+        id: release
+        shell: bash
         env:
-          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
-          SIGNING_KEY_JKS_BASE64: ${{ secrets.SIGNING_KEY_JKS_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "$KEY_PROPERTIES" > android/key.properties
-          echo "$SIGNING_KEY_JKS_BASE64" | base64 --decode > android/app/upload-keystore.jks
-
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Use vMAJOR.MINOR.PATCH, for example v1.0.0."
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists; publish a new version tag."
+            exit 1
+          fi
+          echo "version_name=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "build_number=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: android/gradle/wrapper/gradle-wrapper.properties
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+          pub-cache: true
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Build Release APK
-        run: flutter build apk --release
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Create GitHub Release and Upload APK
-        uses: softprops/action-gh-release@v1
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: build/app/outputs/flutter-apk/app-release.apk
+      - name: Validate secrets and decode keystore
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_STORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then echo "::error::Missing Actions secret: $name"; exit 1; fi
+          done
+          umask 077
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/motozone-release.jks
+          if [[ ! -s android/app/motozone-release.jks ]]; then echo "::error::Decoded keystore is empty."; exit 1; fi
+          if ! keytool -list -keystore android/app/motozone-release.jks -storepass:env ANDROID_STORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+            echo "::error::Keystore, password, or alias is invalid."; exit 1
+          fi
+      - name: Build signed APK
+        shell: bash
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: motozone-release.jks
+          VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          VERSION_CODE: ${{ steps.release.outputs.build_number }}
+        run: flutter build apk --release --build-name "$VERSION_NAME" --build-number "$VERSION_CODE"
+      - name: Verify APK and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$apk" || { echo "::error::APK was not generated."; exit 1; }
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$apksigner" || { echo "::error::apksigner was not found."; exit 1; }
+          "$apksigner" verify "$apk"
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "::error::Release already exists; refusing to replace it."; exit 1; fi
+          gh release create "$TAG" "build/app/outputs/flutter-apk/app-release.apk#app-release.apk" --title "Motozone $TAG" --generate-notes --verify-tag
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/app/motozone-release.jks android/motozone-release.properties

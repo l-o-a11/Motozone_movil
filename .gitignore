@@ -65,3 +65,9 @@ build/
 # IDE
 .idea/
 .vscode/
+
+# Motozone production signing files
+/android/motozone-release.properties
+/android/app/motozone-release.jks
+/android/app/*.tmp.jks
+/android/*.tmp.properties
