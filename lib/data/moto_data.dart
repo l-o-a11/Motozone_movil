@@ -118,8 +118,6 @@ const List<MotoBrand> kBrands = [
   ),
 ];
 
-const String kBlendModelsDirectory = r'C:\Users\telefonica\Documents\modelos';
-
 const List<MotorcycleModel> kMotorcycles = [
   MotorcycleModel(
     id: 'agusta-bravo-1000-rr',
@@ -129,11 +127,11 @@ const List<MotorcycleModel> kMotorcycles = [
     years: [2026, 2025, 2024, 2023],
     segment: 'Superbike',
     hasSpecificModel: true,
-    modelLabel: 'Modelo 3D Interactivo Completo Blender: moto.blend',
+    modelLabel: 'Modelo 3D interactivo · Moto GLB',
     power: '208 HP @ 13.000 rpm',
     weight: '184 kg en seco',
     blendModelFile: 'moto.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\moto.blend',
+    blendModelPath: r'assets/models/motorcycles/moto.glb',
   ),
   MotorcycleModel(
     id: 'mv-brutale-800-rr',
@@ -505,7 +503,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Peso neto', value: '1.18 kg'),
     ],
     blendModelFile: 'Kit Embrague Antirrebote Racing STM Evo.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Kit Embrague Antirrebote Racing STM Evo.blend',
+    blendModelPath: r'assets/models/products/kit_embrague_antirrebote_racing_stm_evo.glb',
   ),
   MotoProduct(
     id: 'prod-frenos-01',
@@ -532,7 +530,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Pistones', value: '4 x 30 mm'),
     ],
     blendModelFile: 'Pinzas Radiales Monobloque Stylema 100mm (Par).blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Pinzas Radiales Monobloque Stylema 100mm (Par).blend',
+    blendModelPath: r'assets/models/products/pinzas_radiales_monobloque_stylema_100mm_par.glb',
   ),
   MotoProduct(
     id: 'prod-frenos-02',
@@ -558,7 +556,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Temp. máx.', value: '600 °C'),
     ],
     blendModelFile: 'Pastillas de Freno Sinterizadas Double-H Sport .blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Pastillas de Freno Sinterizadas Double-H Sport .blend',
+    blendModelPath: r'assets/models/products/pastillas_de_freno_sinterizadas_double_h_sport.glb',
   ),
   MotoProduct(
     id: 'prod-susp-del-01',
@@ -582,7 +580,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Tratamiento', value: 'TiN baja fricción'),
     ],
     blendModelFile: 'Kit Cartucho Presurizado Horquilla Invertida NIX 30.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Kit Cartucho Presurizado Horquilla Invertida NIX 30.blend',
+    blendModelPath: r'assets/models/products/kit_cartucho_presurizado_horquilla_invertida_nix_30.glb',
   ),
   MotoProduct(
     id: 'prod-susp-tras-01',
@@ -608,7 +606,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Cuerpo', value: 'Aluminio forjado'),
     ],
     blendModelFile: 'Monoamortiguador Trasero G-Racing Piggyback.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Monoamortiguador Trasero G-Racing Piggyback.blend',
+    blendModelPath: r'assets/models/products/monoamortiguador_trasero_g_racing_piggyback.glb',
   ),
   MotoProduct(
     id: 'prod-llantas-01',
@@ -633,8 +631,6 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Medida', value: '190/55 ZR17 (75W)'),
       ProductSpec(label: 'Uso', value: 'Sport / Trackday'),
     ],
-    blendModelFile: 'Juego de Rines Forjados Piega R Aluminio Ultra-Light.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Juego de Rines Forjados Piega R Aluminio Ultra-Light.blend',
   ),
   MotoProduct(
     id: 'prod-rines-01',
@@ -658,7 +654,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Proceso', value: 'Forjado 5 ejes'),
     ],
     blendModelFile: 'Juego de Rines Forjados Piega R Aluminio Ultra-Light.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Juego de Rines Forjados Piega R Aluminio Ultra-Light.blend',
+    blendModelPath: r'assets/models/products/juego_de_rines_forjados_piega_r_aluminio_ultra_light.glb',
   ),
   MotoProduct(
     id: 'prod-cadena-01',
@@ -684,7 +680,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Tracción', value: '47.2 kN'),
     ],
     blendModelFile: 'Cadena DID 525 ZVM-X2 Super Street X-Ring Oro_Azul.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Cadena DID 525 ZVM-X2 Super Street X-Ring Oro_Azul.blend',
+    blendModelPath: r'assets/models/products/cadena_did_525_zvm_x2_super_street_x_ring_oro_azul.glb',
   ),
   MotoProduct(
     id: 'prod-pinones-01',
@@ -708,7 +704,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Material', value: 'Bimetálica Ergal Azul'),
     ],
     blendModelFile: 'Kit Piñón Cromoly + Corona Anodizada Ultralight.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Kit Piñón Cromoly + Corona Anodizada Ultralight.blend',
+    blendModelPath: r'assets/models/products/kit_pinon_cromoly_corona_anodizada_ultralight.glb',
   ),
   MotoProduct(
     id: 'prod-carenado-01',
@@ -734,7 +730,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Peso', value: '-42% vs ABS'),
     ],
     blendModelFile: 'Kit Carenado Lateral Carbono Twill 3K con Winglets.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Kit Carenado Lateral Carbono Twill 3K con Winglets.blend',
+    blendModelPath: r'assets/models/products/kit_carenado_lateral_carbono_twill_3k_con_winglets.glb',
   ),
   MotoProduct(
     id: 'prod-luces-del-01',
@@ -760,7 +756,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Protección', value: 'IP67'),
     ],
     blendModelFile: 'Faro Delantero Proyector Bi-LED Halo Azul Eléctrico.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Faro Delantero Proyector Bi-LED Halo Azul Eléctrico.blend',
+    blendModelPath: r'assets/models/products/faro_delantero_proyector_bi_led_halo_azul_electrico.glb',
   ),
   MotoProduct(
     id: 'prod-luces-tras-01',
@@ -784,7 +780,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Conexión', value: 'OEM directa'),
     ],
     blendModelFile: 'Stop Trasero LED Secuencial Ahumado Integrado.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Stop Trasero LED Secuencial Ahumado Integrado.blend',
+    blendModelPath: r'assets/models/products/stop_trasero_led_secuencial_ahumado_integrado.glb',
   ),
   MotoProduct(
     id: 'prod-espejos-01',
@@ -810,7 +806,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Peso par', value: '510 g'),
     ],
     blendModelFile: 'Espejos Aerodinámicos Stealth Alerón CNC (Par).blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Espejos Aerodinámicos Stealth Alerón CNC (Par).blend',
+    blendModelPath: r'assets/models/products/espejos_aerodinamicos_stealth_aleron_cnc_par.glb',
   ),
   MotoProduct(
     id: 'prod-manubrio-01',
@@ -834,7 +830,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Ángulo', value: '7° Racing'),
     ],
     blendModelFile: 'Semimanillares CNC + Kit Maniguetas Abatibles Race.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Semimanillares CNC + Kit Maniguetas Abatibles Race.blend',
+    blendModelPath: r'assets/models/products/semimanillares_cnc_kit_maniguetas_abatibles_race.glb',
   ),
   MotoProduct(
     id: 'prod-escape-01',
@@ -859,8 +855,6 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Ganancia', value: '+4.8 HP @ 11.400 rpm'),
       ProductSpec(label: 'Peso', value: '-2.6 kg vs OEM'),
     ],
-    blendModelFile: 'Kit Carenado Lateral Carbono Twill 3K con Winglets.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Kit Carenado Lateral Carbono Twill 3K con Winglets.blend',
   ),
   MotoProduct(
     id: 'prod-elec-01',
@@ -886,7 +880,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Peso', value: '0.85 kg'),
     ],
     blendModelFile: 'bateria de litio lifepo4 ultraligera + quickshifter.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\bateria de litio lifepo4 ultraligera + quickshifter.blend',
+    blendModelPath: r'assets/models/products/bateria_de_litio_lifepo4_ultraligera_quickshifter.glb',
   ),
   MotoProduct(
     id: 'prod-filtro-01',
@@ -910,7 +904,59 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Mantenimiento', value: 'Lavable c/15.000 km'),
     ],
     blendModelFile: 'Filtro de Aire Alto Flujo Race Algodón Lavable.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Filtro de Aire Alto Flujo Race Algodón Lavable.blend',
+    blendModelPath: r'assets/models/products/filtro_de_aire_alto_flujo_race_algodon_lavable.glb',
+  ),
+  MotoProduct(
+    id: 'prod-bujias-01',
+    sku: 'MZ-NGK-IRIX9',
+    name: 'Juego de Bujías Iridium IX Laser Alto Desempeño',
+    partId: 'motor',
+    category: 'Motor',
+    partBrand: 'NGK',
+    compatibleBrands: ['mv-agusta', 'honda', 'yamaha', 'suzuki', 'kawasaki', 'bmw', 'ktm'],
+    compatibleModels: ['Agusta Bravo 1000 RR', 'CBR1000RR-R Fireblade', 'YZF-R1 / R1M', 'S 1000 RR M Package'],
+    price: 285000,
+    originalPrice: 329000,
+    discountPercent: 13,
+    stockStatus: 'Disponible (Demo)',
+    stockCount: 18,
+    rating: 4.9,
+    reviewsCount: 37,
+    warranty: '12 meses',
+    badge: 'Nuevo',
+    description: 'Bujías de iridio de alto desempeño con encendido preciso para motores de motocicleta.',
+    specs: [
+      ProductSpec(label: 'Electrodo', value: 'Iridio fino'),
+      ProductSpec(label: 'Aplicación', value: 'Motor 4T de alto desempeño'),
+    ],
+    blendModelFile: 'Juego de Bujías Iridium IX Laser Alto Desempeño.blend',
+    blendModelPath: r'assets/models/products/juego_de_bujias_iridium_ix_laser_alto_desempeno.glb',
+  ),
+  MotoProduct(
+    id: 'prod-radiador-01',
+    sku: 'MZ-RAD-ALU-01',
+    name: 'Radiador de Aluminio Racing Alta Eficiencia',
+    partId: 'motor',
+    category: 'Motor',
+    partBrand: 'Motozone Racing',
+    compatibleBrands: ['mv-agusta', 'honda', 'yamaha', 'suzuki', 'kawasaki', 'bmw'],
+    compatibleModels: ['Agusta Bravo 1000 RR', 'CBR1000RR-R Fireblade', 'YZF-R1 / R1M', 'S 1000 RR M Package'],
+    price: 1480000,
+    originalPrice: 1690000,
+    discountPercent: 12,
+    stockStatus: 'Disponible (Demo)',
+    stockCount: 5,
+    rating: 4.8,
+    reviewsCount: 16,
+    warranty: '12 meses',
+    badge: 'Nuevo',
+    description: 'Radiador de aluminio con núcleo de alta densidad y ventilación integrada para uso deportivo.',
+    specs: [
+      ProductSpec(label: 'Núcleo', value: 'Aluminio de alta densidad'),
+      ProductSpec(label: 'Aplicación', value: 'Refrigeración líquida'),
+    ],
+    blendModelFile: 'Untitled.blend · Radiador',
+    blendModelPath: r'assets/models/products/radiador_superbike.glb',
   ),
   MotoProduct(
     id: 'prod-tanque-01',
@@ -936,7 +982,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Junta', value: 'Viton Racing'),
     ],
     blendModelFile: 'Tapa de Tanque Quick-Release CNC + Grip Lateral TechSpec.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Tapa de Tanque Quick-Release CNC + Grip Lateral TechSpec.blend',
+    blendModelPath: r'assets/models/products/tapa_de_tanque_quick_release_cnc_grip_lateral_techspec.glb',
   ),
   MotoProduct(
     id: 'prod-asiento-01',
@@ -960,7 +1006,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Núcleo', value: '12 mm Technogel'),
     ],
     blendModelFile: 'Sillín Piloto Racing Alcántara + Gel Ergonómico.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\Sillín Piloto Racing Alcántara + Gel Ergonómico.blend',
+    blendModelPath: r'assets/models/products/sillin_piloto_racing_alcantara_gel_ergonomico.glb',
   ),
   MotoProduct(
     id: 'prod-lub-01',
@@ -986,7 +1032,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Contenido', value: '4 Litros'),
     ],
     blendModelFile: 'AceiteMotul300VFactoryLine.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\AceiteMotul300VFactoryLine.blend',
+    blendModelPath: r'assets/models/products/aceitemotul300vfactoryline.glb',
   ),
   MotoProduct(
     id: 'prod-casco-01',
@@ -1012,7 +1058,7 @@ const List<MotoProduct> kProducts = [
       ProductSpec(label: 'Peso', value: '1.350 g'),
     ],
     blendModelFile: 'casco integral fibra de carbono aero gp + visor iridium azul.blend',
-    blendModelPath: r'C:\Users\telefonica\Documents\modelos\casco integral fibra de carbono aero gp + visor iridium azul.blend',
+    blendModelPath: r'assets/models/products/casco_integral_fibra_de_carbono_aero_gp_visor_iridium_azul.glb',
   ),
 ];
 

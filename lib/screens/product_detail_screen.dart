@@ -74,7 +74,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   if (p.has3dModel) ...[
                     const SizedBox(height: 14),
                     BlendModelViewerCard(
-                      modelName: p.blendModelFile!,
+                      modelName: p.name,
                       modelPath: p.blendModelPath!,
                     ),
                   ],

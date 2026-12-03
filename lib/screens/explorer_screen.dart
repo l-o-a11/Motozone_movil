@@ -99,7 +99,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   if (matchingProducts.any((p) => p.has3dModel)) ...[
                     const SizedBox(height: 8),
                     BlendModelViewerCard(
-                      modelName: matchingProducts.firstWhere((p) => p.has3dModel).blendModelFile!,
+                      modelName: matchingProducts.firstWhere((p) => p.has3dModel).name,
                       modelPath: matchingProducts.firstWhere((p) => p.has3dModel).blendModelPath!,
                     ),
                   ],

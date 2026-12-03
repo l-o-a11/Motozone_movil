@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'screens/brands_screen.dart';
 import 'screens/catalog_screen.dart';
 import 'screens/explorer_screen.dart';
+import 'screens/flame_moto_game_screen.dart';
 import 'screens/home_screen.dart';
-import 'screens/moto_game_screen.dart';
 import 'state/moto_store.dart';
 import 'theme/moto_theme.dart';
 import 'widgets/cart_sheet.dart';
@@ -11,7 +10,7 @@ import 'widgets/fluid_background.dart';
 
 void main() {
   runApp(const MotozoneApp());
-}e
+}
 
 class MotozoneApp extends StatefulWidget {
   const MotozoneApp({super.key});
@@ -52,19 +51,24 @@ class MotozoneShell extends StatefulWidget {
 
 class _MotozoneShellState extends State<MotozoneShell> {
   int _tabIndex = 0;
+  bool _gameOpened = false;
+
+  void _navigateToTab(int index) {
+    setState(() {
+      _tabIndex = index;
+      if (index == 3) _gameOpened = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = MotoStoreProvider.of(context);
 
     final pages = [
-      HomeScreen(onNavigateTab: (idx) => setState(() => _tabIndex = idx)),
+      HomeScreen(onNavigateTab: _navigateToTab),
       const ExplorerScreen(),
       const CatalogScreen(),
-      BrandsScreen(
-        onBrandSelectedNavigateToCatalog: () => setState(() => _tabIndex = 2),
-      ),
-      const MotoGameScreen(),
+      _gameOpened ? const FlameMotoGameScreen() : const SizedBox.shrink(),
     ];
 
     return Scaffold(
@@ -90,7 +94,8 @@ class _MotozoneShellState extends State<MotozoneShell> {
                   right: 6,
                   top: 6,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     decoration: BoxDecoration(
                       color: MotoColors.electricBlue,
                       borderRadius: BorderRadius.circular(10),
@@ -111,7 +116,7 @@ class _MotozoneShellState extends State<MotozoneShell> {
         ],
       ),
       body: FluidBackground(
-        calmMode: _tabIndex == 1 || _tabIndex == 4,
+        calmMode: _tabIndex == 1 || _tabIndex == 3,
         child: IndexedStack(
           index: _tabIndex,
           children: pages,
@@ -119,7 +124,7 @@ class _MotozoneShellState extends State<MotozoneShell> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
-        onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+        onDestinationSelected: _navigateToTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -135,11 +140,6 @@ class _MotozoneShellState extends State<MotozoneShell> {
             icon: Icon(Icons.build_outlined),
             selectedIcon: Icon(Icons.build),
             label: 'Repuestos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.verified_outlined),
-            selectedIcon: Icon(Icons.verified),
-            label: 'Marcas',
           ),
           NavigationDestination(
             icon: Icon(Icons.sports_esports_outlined),

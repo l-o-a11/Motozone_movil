@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../data/moto_data.dart';
 import '../state/moto_store.dart';
 import '../theme/moto_theme.dart';
+import '../widgets/flame_model_preview.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tabIndex) onNavigateTab;
@@ -167,11 +168,10 @@ class _HomeScreenState extends State<HomeScreen>
                             offset: Offset(_slideAnim.value * w, 0),
                             child: Transform.rotate(
                               angle: _tiltAnim.value,
-                              child: Image.asset(
-                                'assets/images/agusta-bravo-1000rr.jpg',
+                              child: FlameModelPreview(
+                                assetPath: store.activeModel.blendModelPath ??
+                                    'assets/models/motorcycles/moto.glb',
                                 height: 175,
-                                width: double.infinity,
-                                fit: BoxFit.cover,
                               ),
                             ),
                           ),
@@ -213,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen>
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: () => widget.onNavigateTab(4),
+                      onPressed: () => widget.onNavigateTab(3),
                       icon: const Icon(Icons.sports_esports, size: 18),
                       label: const Text(
                         'Jugar 3 Carriles',
@@ -346,26 +346,11 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _QuickModuleCard(
-                icon: Icons.verified,
-                title: '11 Marcas',
-                subtitle: 'Logos & fotogramas',
-                onTap: () => widget.onNavigateTab(3),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _QuickModuleCard(
-                icon: Icons.sports_esports,
-                title: 'Moto Rush',
-                subtitle: 'Récord: ${store.bestGameScore} pts',
-                onTap: () => widget.onNavigateTab(4),
-              ),
-            ),
-          ],
+        _QuickModuleCard(
+          icon: Icons.sports_esports,
+          title: 'Moto Rush',
+          subtitle: 'Récord: ${store.bestGameScore} pts',
+          onTap: () => widget.onNavigateTab(3),
         ),
       ],
     );
