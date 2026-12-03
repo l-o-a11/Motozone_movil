@@ -28,5 +28,6 @@ void main() {
     await tester.pumpWidget(const MotozoneApp());
     expect(find.text('MOTOZONE 3D'), findsOneWidget);
     expect(find.text('Juego'), findsOneWidget);
+    expect(find.text('Marcas'), findsNothing);
   });
 }
