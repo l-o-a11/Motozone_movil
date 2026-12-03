@@ -1,0 +1,163 @@
+[
+  {
+    "source": "AceiteMotul300VFactoryLine.blend",
+    "asset": "assets/models/products/aceitemotul300vfactoryline.glb",
+    "bytes": 421172,
+    "meshes": 9,
+    "vertices": 760
+  },
+  {
+    "source": "bateria de litio lifepo4 ultraligera + quickshifter.blend",
+    "asset": "assets/models/products/bateria_de_litio_lifepo4_ultraligera_quickshifter.glb",
+    "bytes": 1341816,
+    "meshes": 55,
+    "vertices": 1344
+  },
+  {
+    "source": "Cadena DID 525 ZVM-X2 Super Street X-Ring Oro_Azul.blend",
+    "asset": "assets/models/products/cadena_did_525_zvm_x2_super_street_x_ring_oro_azul.glb",
+    "bytes": 3109756,
+    "meshes": 23,
+    "vertices": 24772
+  },
+  {
+    "source": "casco integral fibra de carbono aero gp + visor iridium azul.blend",
+    "asset": "assets/models/products/casco_integral_fibra_de_carbono_aero_gp_visor_iridium_azul.glb",
+    "bytes": 1432764,
+    "meshes": 39,
+    "vertices": 14211
+  },
+  {
+    "source": "Espejos Aerodinámicos Stealth Alerón CNC (Par).blend",
+    "asset": "assets/models/products/espejos_aerodinamicos_stealth_aleron_cnc_par.glb",
+    "bytes": 441456,
+    "meshes": 94,
+    "vertices": 2208
+  },
+  {
+    "source": "Faro Delantero Proyector Bi-LED Halo Azul Eléctrico.blend",
+    "asset": "assets/models/products/faro_delantero_proyector_bi_led_halo_azul_electrico.glb",
+    "bytes": 2294192,
+    "meshes": 30,
+    "vertices": 19858
+  },
+  {
+    "source": "Filtro de Aire Alto Flujo Race Algodón Lavable.blend",
+    "asset": "assets/models/products/filtro_de_aire_alto_flujo_race_algodon_lavable.glb",
+    "bytes": 349772,
+    "meshes": 7,
+    "vertices": 2934
+  },
+  {
+    "source": "Juego de Bujías Iridium IX Laser Alto Desempeño.blend",
+    "asset": "assets/models/products/juego_de_bujias_iridium_ix_laser_alto_desempeno.glb",
+    "bytes": 1536004,
+    "meshes": 27,
+    "vertices": 11628
+  },
+  {
+    "source": "Juego de Rines Forjados Piega R Aluminio Ultra-Light.blend",
+    "asset": "assets/models/products/juego_de_rines_forjados_piega_r_aluminio_ultra_light.glb",
+    "bytes": 1081288,
+    "meshes": 50,
+    "vertices": 13822
+  },
+  {
+    "source": "Kit Carenado Lateral Carbono Twill 3K con Winglets.blend",
+    "asset": "assets/models/products/kit_carenado_lateral_carbono_twill_3k_con_winglets.glb",
+    "bytes": 316360,
+    "meshes": 8,
+    "vertices": 2286
+  },
+  {
+    "source": "Kit Cartucho Presurizado Horquilla Invertida NIX 30.blend",
+    "asset": "assets/models/products/kit_cartucho_presurizado_horquilla_invertida_nix_30.glb",
+    "bytes": 2075656,
+    "meshes": 29,
+    "vertices": 4886
+  },
+  {
+    "source": "kit embargue antirrebote racing.blend",
+    "asset": "assets/models/products/kit_embargue_antirrebote_racing.glb",
+    "bytes": 4479624,
+    "meshes": 42,
+    "vertices": 28144
+  },
+  {
+    "source": "Kit Embrague Antirrebote Racing STM Evo.blend",
+    "asset": "assets/models/products/kit_embrague_antirrebote_racing_stm_evo.glb",
+    "bytes": 928512,
+    "meshes": 11,
+    "vertices": 4964
+  },
+  {
+    "source": "Kit Piñón Cromoly + Corona Anodizada Ultralight.blend",
+    "asset": "assets/models/products/kit_pinon_cromoly_corona_anodizada_ultralight.glb",
+    "bytes": 1043496,
+    "meshes": 113,
+    "vertices": 48301
+  },
+  {
+    "source": "Monoamortiguador Trasero G-Racing Piggyback.blend",
+    "asset": "assets/models/products/monoamortiguador_trasero_g_racing_piggyback.glb",
+    "bytes": 9300220,
+    "meshes": 40,
+    "vertices": 27082
+  },
+  {
+    "source": "Pastillas de Freno Sinterizadas Double-H Sport .blend",
+    "asset": "assets/models/products/pastillas_de_freno_sinterizadas_double_h_sport.glb",
+    "bytes": 226756,
+    "meshes": 4,
+    "vertices": 412
+  },
+  {
+    "source": "Pinzas Radiales Monobloque Stylema 100mm (Par).blend",
+    "asset": "assets/models/products/pinzas_radiales_monobloque_stylema_100mm_par.glb",
+    "bytes": 347920,
+    "meshes": 28,
+    "vertices": 3584
+  },
+  {
+    "source": "Semimanillares CNC + Kit Maniguetas Abatibles Race.blend",
+    "asset": "assets/models/products/semimanillares_cnc_kit_maniguetas_abatibles_race.glb",
+    "bytes": 2065028,
+    "meshes": 97,
+    "vertices": 31035
+  },
+  {
+    "source": "Sillín Piloto Racing Alcántara + Gel Ergonómico.blend",
+    "asset": "assets/models/products/sillin_piloto_racing_alcantara_gel_ergonomico.glb",
+    "bytes": 179192,
+    "meshes": 8,
+    "vertices": 3714
+  },
+  {
+    "source": "Stop Trasero LED Secuencial Ahumado Integrado.blend",
+    "asset": "assets/models/products/stop_trasero_led_secuencial_ahumado_integrado.glb",
+    "bytes": 132204,
+    "meshes": 18,
+    "vertices": 1252
+  },
+  {
+    "source": "Tapa de Tanque Quick-Release CNC + Grip Lateral TechSpec.blend",
+    "asset": "assets/models/products/tapa_de_tanque_quick_release_cnc_grip_lateral_techspec.glb",
+    "bytes": 546800,
+    "meshes": 5,
+    "vertices": 8888
+  },
+  {
+    "source": "Untitled.blend",
+    "asset": "assets/models/products/radiador_superbike.glb",
+    "bytes": 6524132,
+    "meshes": 171,
+    "vertices": 107527
+  },
+  {
+    "source": "moto.blend",
+    "asset": "assets/models/motorcycles/moto.glb",
+    "bytes": 21598544,
+    "meshes": 19,
+    "vertices": 140127
+  }
+]

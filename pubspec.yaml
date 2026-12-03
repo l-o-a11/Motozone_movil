@@ -1,0 +1,27 @@
+name: motozone_flutter
+description: Motozone 3D — E-Commerce móvil de repuestos para motocicletas y juego 3 carriles Moto Rush.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.9.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  flame: ^1.35.1
+  model_viewer_plus: 1.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/agusta-bravo-1000rr.jpg
+    - assets/models/cars/
+    - assets/models/motorcycles/
+    - assets/models/products/
