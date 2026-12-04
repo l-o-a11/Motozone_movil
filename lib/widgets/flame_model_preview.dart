@@ -6,6 +6,7 @@ class FlameModelPreview extends StatelessWidget {
   final String assetPath;
   final double height;
   final Color backgroundColor;
+  final bool inspection;
 
   const FlameModelPreview({
     super.key,
@@ -16,6 +17,13 @@ class FlameModelPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final game = _game;
+    if (game == null) {
+      return SizedBox(
+        height: widget.height,
+        child: const Center(child: Text('Vista 3D no disponible')),
+      );
+    }
     return SizedBox(
       height: height,
       width: double.infinity,

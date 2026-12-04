@@ -68,7 +68,9 @@ class _MotozoneShellState extends State<MotozoneShell> {
       HomeScreen(onNavigateTab: _navigateToTab),
       const ExplorerScreen(),
       const CatalogScreen(),
-      _gameOpened ? const FlameMotoGameScreen() : const SizedBox.shrink(),
+      _gameOpened
+          ? FlameMotoGameScreen(active: _tabIndex == 3)
+          : const SizedBox.shrink(),
     ];
 
     return Scaffold(

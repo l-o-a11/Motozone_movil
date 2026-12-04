@@ -24,6 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/agusta-bravo-1000rr.jpg
+    - assets/shaders/
     - assets/models/cars/
     - assets/models/motorcycles/
     - assets/models/products/

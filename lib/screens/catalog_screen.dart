@@ -14,7 +14,8 @@ class CatalogScreen extends StatelessWidget {
 
     final filtered = kProducts.where((p) {
       if (query.isNotEmpty) {
-        final match = p.name.toLowerCase().contains(query) ||
+        final match =
+            p.name.toLowerCase().contains(query) ||
             p.sku.toLowerCase().contains(query) ||
             p.partBrand.toLowerCase().contains(query) ||
             p.category.toLowerCase().contains(query);
@@ -61,7 +62,10 @@ class CatalogScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
-                  label: const Text('Todas las marcas', style: TextStyle(fontSize: 11)),
+                  label: const Text(
+                    'Todas las marcas',
+                    style: TextStyle(fontSize: 11),
+                  ),
                   selected: store.catalogBrandFilter.isEmpty,
                   selectedColor: MotoColors.electricBlue,
                   onSelected: (_) => store.setCatalogBrandFilter(''),
@@ -116,16 +120,45 @@ class CatalogScreen extends StatelessWidget {
                     ],
                   ),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.56,
-                  ),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, idx) => ProductCard(product: filtered[idx]),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(13) / 13;
+                    final twoColumns =
+                        constraints.maxWidth >=
+                        344 * textScale.clamp(1.0, 1.25);
+                    return ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: twoColumns
+                          ? (filtered.length + 1) ~/ 2
+                          : filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
+                      itemBuilder: (_, row) {
+                        if (!twoColumns) {
+                          return IntrinsicHeight(
+                            child: ProductCard(product: filtered[row]),
+                          );
+                        }
+                        final first = row * 2;
+                        return IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ProductCard(product: filtered[first]),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: first + 1 < filtered.length
+                                    ? ProductCard(product: filtered[first + 1])
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
         ),
       ],

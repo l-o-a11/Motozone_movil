@@ -6,9 +6,16 @@ import 'package:flame_3d/components.dart';
 import 'package:flame_3d/game.dart';
 import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
-import 'package:flame_3d/resources.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+
+import '../core/scene_material.dart';
 import '../utils/model_geometry.dart';
+import 'highway_scene.dart';
+import 'rider_model.dart';
+import 'rider_motion.dart';
+import 'rider_view.dart';
+import 'time_trial.dart';
 
 @immutable
 class MotoHudState {
@@ -20,6 +27,8 @@ class MotoHudState {
   final int lives;
   final bool paused;
   final bool gameOver;
+  final bool finished;
+  final int timeMs;
 
   const MotoHudState({
     this.speedKmh = 0,
@@ -30,335 +39,379 @@ class MotoHudState {
     this.lives = 3,
     this.paused = false,
     this.gameOver = false,
+    this.finished = false,
+    this.timeMs = 0,
   });
 }
 
 class FlameMotoGame extends FlameGame3D<World3D, CameraComponent3D> {
   FlameMotoGame()
-      : super(
-          world: World3D(clearColor: const Color(0xFF92C9E8)),
-          camera: CameraComponent3D(
-            position: Vector3(0, 2.7, 7.5),
-            target: Vector3(0, 0.9, -18),
-            projection: CameraProjection.perspective,
-          ),
-        );
+    : super(
+        world: World3D(clearColor: const Color(0xFFF6CCA2)),
+        camera: CameraComponent3D(),
+      );
 
-  final ValueNotifier<MotoHudState> hud =
-      ValueNotifier<MotoHudState>(const MotoHudState());
-  final ValueNotifier<String?> initializationError = ValueNotifier(null);
-  final math.Random _random = math.Random();
-  final List<_TrafficCar> _traffic = [];
-  final List<MeshComponent> _roadMarkers = [];
+  final hud = ValueNotifier(const MotoHudState());
+  final initializationError = ValueNotifier<String?>(null);
+  final _rider = RiderMotion();
+  final _trial = TimeTrial();
+  final _random = math.Random();
+  final _obstacles = <_RoadObstacle>[];
+  late final _highway = HighwayScene(world);
+  late final _riderView = RiderView(camera);
 
-  late Component3D _bike;
-  double _bikeBaseY = 0.55;
-  double _trafficScale = 1;
-  double _trafficY = 0;
-  int _targetLane = 1;
-  int _score = 0;
+  int _targetLane = HighwayScene.laneCount ~/ 2;
   int _overtakePoints = 0;
   int _lives = 3;
-  double _speedKmh = _cruiseSpeedKmh;
-  double _distanceKm = 0;
-  double _spawnClock = 1.0;
+  double _spawnClock = 1;
   double _hudClock = 0;
   double _nitroClock = 0;
   double _nitroCharge = 0;
+  double _cameraClock = 0;
   bool _throttle = false;
   bool _brake = false;
   bool _paused = false;
-  bool _gameOver = false;
   bool _removed = false;
-
-  static const _laneX = [-2.15, 0.0, 2.15];
-  static const _trafficAsset = 'models/cars/traffic.glb';
-  static const _motorcycleAsset = 'models/motorcycles/moto.glb';
-  static const _cruiseSpeedKmh = 38.0;
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _bike = BikePlaceholder()..position = Vector3(0, 0.55, 4.0);
-    world.addAll([
-      LightComponent.ambient(intensity: 2.2),
-      MeshComponent(
-        position: Vector3(0, -0.12, -38),
-        mesh: PlaneMesh(
-          size: Vector2(9, 100),
-          material: SpatialMaterial(
-            albedoTexture: ColorTexture(const Color(0xFF303640)),
-          ),
-        ),
-      ),
-      MeshComponent(
-        position: Vector3(0, -0.2, -38),
-        mesh: PlaneMesh(
-          size: Vector2(120, 120),
-          material: SpatialMaterial(
-            albedoTexture: ColorTexture(const Color(0xFF55734E)),
-          ),
-        ),
-      ),
-      _bike,
-    ]);
-
-    for (var z = -2.0; z >= -70; z -= 6.0) {
-      for (final x in const [-1.08, 1.08]) {
-        final marker = MeshComponent(
-          position: Vector3(x, -0.045, z),
-          mesh: PlaneMesh(
-            size: Vector2(0.055, 2.4),
-            material: SpatialMaterial(
-              albedoTexture: ColorTexture(const Color(0xFFDDE5EA)),
-            ),
-          ),
-        );
-        _roadMarkers.add(marker);
-        world.add(marker);
-      }
+    _highway.mount();
+    _updateView();
+    final carMesh = solid(
+      Vector3.zero(),
+      Vector3(1.65, 1.3, 4.4),
+      const Color(0xFFBF5D3B),
+    ).mesh;
+    final barrierMesh = solid(
+      Vector3.zero(),
+      Vector3(1.55, 0.85, 0.55),
+      const Color(0xFFFF812B),
+    ).mesh;
+    final truckMesh = solid(
+      Vector3.zero(),
+      Vector3(2.35, 3.2, 8.6),
+      const Color(0xFF35778A),
+    ).mesh;
+    for (var i = 0; i < 8; i++) {
+      _addObstacle(_RoadObstacle(MeshComponent(mesh: carMesh), baseY: 0.65));
     }
-
-    for (var i = 0; i < 5; i++) {
-      final car = _TrafficCar(component: _fallbackTrafficCar())
-        ..active = false;
-      car.component.position = Vector3(0, _trafficY, -1000);
-      _traffic.add(car);
-      world.add(car.component);
+    for (var i = 0; i < 3; i++) {
+      _addObstacle(
+        _RoadObstacle(
+          MeshComponent(mesh: truckMesh),
+          baseY: 1.6,
+          kind: _TrafficKind.truck,
+        ),
+      );
+      _addObstacle(
+        _RoadObstacle(
+          MeshComponent(mesh: barrierMesh),
+          baseY: 0.425,
+          kind: _TrafficKind.barrier,
+        ),
+      );
     }
+    _resetObstacles();
     _publishHud();
     unawaited(_loadTrafficModel());
-    unawaited(_loadMotorcycleModel());
+    await _loadMotorcycle();
+  }
+
+  void _addObstacle(_RoadObstacle obstacle) {
+    obstacle.retire();
+    _obstacles.add(obstacle);
+    world.add(obstacle.component);
+  }
+
+  Future<void> _loadMotorcycle() async {
+    try {
+      final model = await loadRiderModel().timeout(const Duration(seconds: 45));
+      if (_removed) return;
+      _riderView.mount(world, model);
+      _updateView();
+    } catch (error) {
+      if (_removed) return;
+      debugPrint('No se pudo cargar moto.glb: $error');
+      initializationError.value = 'No se pudo cargar el modelo de la moto';
+    }
   }
 
   Future<void> _loadTrafficModel() async {
     try {
-      final trafficSet = await ModelParser.parse(_trafficAsset)
-          .timeout(const Duration(seconds: 20));
+      final trafficSet = await ModelParser.parse(
+        'models/cars/traffic.glb',
+      ).timeout(const Duration(seconds: 20));
       if (_removed) return;
-      final model = modelSubtree(trafficSet, 'traffic_car1_nonwreck');
-
-      final bounds = calculateModelBounds(model);
-      final longestSide = math.max(
-        bounds.max.x - bounds.min.x,
-        math.max(bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z),
+      _fitTrafficModel(
+        trafficSet,
+        'traffic_car1_nonwreck',
+        _TrafficKind.car,
+        length: 4.4,
       );
-      _trafficScale = 3.6 / math.max(longestSide, 0.001);
-      final centerX = (bounds.min.x + bounds.max.x) * 0.5;
-      final centerZ = (bounds.min.z + bounds.max.z) * 0.5;
-      for (final car in _traffic) {
-        final oldPosition = car.component.position;
-        final modelCar = _TrafficModel(
-          model: model,
-          scale: _trafficScale,
-          offset: Vector3(
-            -centerX * _trafficScale,
-            -bounds.min.y * _trafficScale,
-            -centerZ * _trafficScale,
-          ),
-        )..position = Vector3(oldPosition.x, 0, oldPosition.z);
-        car.component.removeFromParent();
-        car.component = modelCar;
-        world.add(modelCar);
-      }
+      _fitTrafficModel(
+        trafficSet,
+        'traffic_big_truck_nonwreck',
+        _TrafficKind.truck,
+        length: 8.6,
+      );
     } catch (error) {
-      if (!_removed) {
-        initializationError.value = 'Tráfico 3D no disponible: $error';
-      }
+      if (_removed) return;
+      debugPrint('No se pudo cargar el GLB del tráfico: $error');
+      initializationError.value = 'Parte del tráfico usa geometría provisional';
     }
   }
 
-  Future<void> _loadMotorcycleModel() async {
-    try {
-      final model = await ModelParser.parse(_motorcycleAsset)
-          .timeout(const Duration(seconds: 30));
-      if (_removed) return;
-
-      final bounds = calculateModelBounds(model);
-      final longestSide = math.max(
-        bounds.max.x - bounds.min.x,
-        math.max(bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z),
-      );
-      final scale = 1.85 / math.max(longestSide, 0.001);
-      final motorcycle = _MotorcycleModel(
-        model: model,
-        scale: scale,
-        offset: Vector3(
-          -(bounds.min.x + bounds.max.x) * 0.5 * scale,
-          -bounds.min.y * scale,
-          -(bounds.min.z + bounds.max.z) * 0.5 * scale,
-        ),
-      )..position = Vector3(_bike.position.x, -0.12, _bike.position.z);
-
-      _bike.removeFromParent();
-      _bike = motorcycle;
-      _bikeBaseY = -0.12;
-      world.add(motorcycle);
-    } catch (error) {
-      if (!_removed) {
-        initializationError.value = 'Moto 3D no disponible: $error';
-      }
+  void _fitTrafficModel(
+    Model trafficSet,
+    String node,
+    _TrafficKind kind, {
+    required double length,
+  }) {
+    final variant = modelSubtree(trafficSet, node);
+    // The light glows in this asset are flat effects with baked alpha.
+    // Flame 3D 0.1.1+6 draws them opaque over the car body.
+    final model = Model(
+      nodes: {
+        for (final node in variant.nodes.entries)
+          if (node.value.mesh == null ||
+              node.value.name?.startsWith('lights_') != true)
+            node.key: node.value,
+      },
+      animations: variant.animations,
+    );
+    configureModelMaterials(model);
+    final bounds = calculateModelBounds(model);
+    final modelLength = bounds.max.z - bounds.min.z;
+    if (!modelLength.isFinite || modelLength <= 0) {
+      throw const FormatException('El vehículo no contiene mallas válidas.');
+    }
+    final scale = length / modelLength;
+    final center = (bounds.min + bounds.max)..scale(0.5 * scale);
+    // The front of this variant points along +Z in the source GLB.
+    final modelOffset = Vector3(center.x, -bounds.min.y * scale, center.z);
+    final normalizedBounds = Aabb3.minMax(
+      Vector3(-bounds.max.x, bounds.min.y, -bounds.max.z) * scale + modelOffset,
+      Vector3(-bounds.min.x, bounds.max.y, -bounds.min.z) * scale + modelOffset,
+    );
+    for (final car in _obstacles.where((obstacle) => obstacle.kind == kind)) {
+      car.component.removeFromParent();
+      car
+        ..component = _TrafficModel(model, scale, modelOffset, normalizedBounds)
+        ..baseY = modelOffset.y
+        ..offsetX = modelOffset.x
+        ..offsetZ = modelOffset.z
+        ..sync();
+      world.add(car.component);
     }
   }
+
+  bool get _gameOver => _lives == 0;
+  bool get _driving => !_paused && !_gameOver && !_trial.finished;
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (_paused || _gameOver) return;
+    if (!_driving) return;
 
-    final frameTime = dt.clamp(0.0, 0.05).toDouble();
-    final acceleration = (_throttle
-            ? 58.0
-            : (_speedKmh > _cruiseSpeedKmh ? -16.0 : 0.0)) +
-        (_nitroClock > 0 ? 42.0 : 0.0);
-    final braking = _brake ? 105.0 : 0.0;
-    final minimumSpeed = _brake ? 0.0 : _cruiseSpeedKmh;
-    _speedKmh = (_speedKmh + (acceleration - braking) * frameTime)
-        .clamp(minimumSpeed, _nitroClock > 0 ? 260.0 : 190.0)
-        .toDouble();
-    if (_nitroClock > 0) {
-      _nitroClock = math.max(0, _nitroClock - frameTime).toDouble();
-    } else if (_speedKmh >= _cruiseSpeedKmh) {
-      _nitroCharge = math.min(1, _nitroCharge + frameTime / 8).toDouble();
+    var remaining = dt.clamp(0.0, 0.25).toDouble();
+    while (remaining > 0 && _driving) {
+      final step = math.min(remaining, 0.03);
+      _advanceRace(step);
+      remaining -= step;
     }
-
-    final targetX = _laneX[_targetLane];
-    final laneDelta = targetX - _bike.position.x;
-    _bike.position.x += (laneDelta * math.min(1, frameTime * 8)).toDouble();
-    _bike.rotation.setAxisAngle(Vector3(0, 0, 1), -laneDelta * 0.12);
-
-    final worldSpeed = _speedKmh / 3.6;
-    _distanceKm += worldSpeed * frameTime / 1000;
-    _score = (_distanceKm * 1000).round() + _overtakePoints;
-
-    for (final marker in _roadMarkers) {
-      marker.position.z += worldSpeed * frameTime;
-      if (marker.position.z > 8) marker.position.z -= 72;
-    }
-
-    for (final car in _traffic) {
-      if (!car.active) continue;
-      car.component.position.z += worldSpeed * frameTime * 0.72;
-      if (!car.counted && car.component.position.z > 2.3) {
-        car.counted = true;
-        if ((car.component.position.x - _bike.position.x).abs() > 0.9) {
-          _overtakePoints += 100;
-        }
-      }
-      if (car.component.position.z > 7.4) {
-        car.active = false;
-        car.component.position.z = -1000;
-      } else if ((car.component.position.x - _bike.position.x).abs() < 1.05 &&
-          (car.component.position.z - _bike.position.z).abs() < 1.7) {
-        car.active = false;
-        car.component.position.z = -1000;
-        _lives--;
-        _speedKmh *= 0.35;
-        if (_lives <= 0) _gameOver = true;
-      }
-    }
-
-    _spawnClock -= frameTime;
-    if (_spawnClock <= 0) {
-      _spawnTraffic();
-      _spawnClock =
-          (math.max(0.8, 2.1 - _distanceKm * 0.015) +
-                  _random.nextDouble() * 0.5)
-              .toDouble();
-    }
-
-    _hudClock += frameTime;
-    if (_hudClock >= 0.1 || _gameOver) {
+    _updateView();
+    if (_hudClock >= 0.1 || _gameOver || _trial.finished) {
       _hudClock = 0;
       _publishHud();
     }
   }
 
+  void _advanceRace(double frameTime) {
+    _rider.update(
+      frameTime,
+      targetX: HighwayScene.laneCenter(_targetLane),
+      throttle: _throttle,
+      brake: _brake,
+      nitro: _nitroClock > 0,
+    );
+    if (_nitroClock > 0) {
+      _nitroClock = math.max(0, _nitroClock - frameTime);
+    } else if (_rider.speedKmh >= _rider.config.startSpeed) {
+      _nitroCharge = math.min(1, _nitroCharge + frameTime / 8);
+    }
+
+    final traveled = _trial.advance(
+      _rider.speedKmh / 3.6 * frameTime,
+      frameTime,
+    );
+    _cameraClock += frameTime;
+    _highway.update(traveled);
+    _updateTraffic(frameTime, traveled);
+    _hudClock += frameTime;
+    if (_trial.finished) _clearInput();
+  }
+
+  void _updateView() => _riderView.update(
+    x: _rider.x,
+    lean: _rider.lean,
+    speedKmh: _rider.speedKmh,
+    phase: _cameraClock,
+  );
+
+  void _updateTraffic(double dt, double traveled) {
+    for (final car in _obstacles) {
+      if (!car.active) continue;
+      final previousZ = car.z;
+      car.z += traveled - car.speedKmh / 3.6 * dt;
+      final lateralGap = (HighwayScene.laneCenter(car.lane) - _rider.x).abs();
+      final collisionLength = car.kind.collisionLength;
+
+      if (math.min(previousZ, car.z) < collisionLength &&
+          math.max(previousZ, car.z) > -collisionLength &&
+          lateralGap < car.kind.collisionWidth) {
+        car.retire();
+        _lives--;
+        _rider.speedKmh *= 0.35;
+        if (_gameOver) {
+          _clearInput();
+          return;
+        }
+      } else if (car.z > 9 || car.z < -108) {
+        car.retire();
+      } else {
+        if (car.kind != _TrafficKind.barrier &&
+            !car.counted &&
+            previousZ <= collisionLength &&
+            car.z > collisionLength) {
+          car.counted = true;
+          _overtakePoints += car.kind == _TrafficKind.truck ? 150 : 100;
+        }
+        car.sync();
+      }
+    }
+
+    _spawnClock -= dt;
+    if (_spawnClock <= 0) {
+      _spawnTraffic();
+      _spawnClock = 0.85 + _random.nextDouble() * 0.55;
+    }
+  }
+
   void _spawnTraffic() {
-    final car = _traffic.firstWhere(
-      (candidate) => !candidate.active,
-      orElse: () => _traffic.reduce(
-          (a, b) => a.component.position.z < b.component.position.z ? a : b),
-    );
-    // Keep traffic out of the rider's lane when it first appears. Cars are
-    // still obstacles if the player steers into them, but never materialize
-    // directly on top of the motorcycle.
-    final occupiedLane = _laneX.indexWhere(
-      (x) => (x - _bike.position.x).abs() < 1.05,
-    );
-    final playerLane = occupiedLane < 0 ? _targetLane : occupiedLane;
-    final safeStartLanes = [0, 1, 2]
-        .where((lane) => lane != playerLane && lane != _targetLane)
-        .toList();
-    final lane = safeStartLanes.isNotEmpty
-        ? safeStartLanes[_random.nextInt(safeStartLanes.length)]
-        : (playerLane + 1) % 3;
-    car
-      ..active = true
-      ..counted = false
-      ..component.position = Vector3(
-        _laneX[lane],
-        _trafficY,
-        -40 - _random.nextDouble() * 5,
+    final roll = _random.nextDouble();
+    final kind = roll < 0.24
+        ? _TrafficKind.barrier
+        : (roll < 0.55 ? _TrafficKind.truck : _TrafficKind.car);
+    final obstacle = _obstacles
+        .where((item) => !item.active && item.kind == kind)
+        .firstOrNull;
+    if (obstacle == null) return;
+    final startLane = _random.nextInt(HighwayScene.laneCount);
+    final spawnZ = -49 - _random.nextDouble() * 17;
+    final occupied = <int>{
+      for (final item in _obstacles)
+        if (item.active &&
+            (item.z - spawnZ).abs() <
+                12 + item.kind.collisionLength + kind.collisionLength)
+          item.lane,
+    };
+    if (occupied.length >= HighwayScene.laneCount - 1) return;
+    for (var i = 0; i < HighwayScene.laneCount; i++) {
+      final lane = (startLane + i) % HighwayScene.laneCount;
+      if (occupied.contains(lane)) continue;
+      obstacle.place(
+        lane: lane,
+        z: spawnZ,
+        speedKmh: switch (kind) {
+          _TrafficKind.barrier => 0,
+          _TrafficKind.truck => 22 + _random.nextDouble() * 13,
+          _TrafficKind.car => 24 + _random.nextDouble() * 24,
+        },
       );
+      return;
+    }
+  }
+
+  void _resetObstacles() {
+    for (final obstacle in _obstacles) {
+      obstacle.retire();
+    }
+    _obstacles[0].place(lane: 0, z: -35, speedKmh: 31);
+    _obstacles
+        .firstWhere((obstacle) => obstacle.kind == _TrafficKind.truck)
+        .place(lane: 2, z: -75, speedKmh: 32);
+    _obstacles
+        .firstWhere((obstacle) => obstacle.kind == _TrafficKind.barrier)
+        .place(lane: 1, z: -54, speedKmh: 0);
   }
 
   void moveLane(int direction) {
-    if (_paused || _gameOver) return;
-    if (direction == 0) return;
-    _targetLane = (_targetLane + direction.sign).clamp(0, 2).toInt();
-    _bike.position.x = _laneX[_targetLane];
+    if (!_driving) return;
+    _targetLane = (_targetLane + direction.sign).clamp(
+      0,
+      HighwayScene.laneCount - 1,
+    );
   }
 
-  void setThrottle(bool pressed) => _throttle = pressed;
-  void setBrake(bool pressed) => _brake = pressed;
+  void setThrottle(bool pressed) => _throttle = pressed && _driving;
+  void setBrake(bool pressed) => _brake = pressed && _driving;
 
   void activateNitro() {
-    if (!_paused && !_gameOver && _nitroCharge >= 1) {
+    if (_driving && _nitroCharge >= 1) {
       _nitroCharge = 0;
       _nitroClock = 2.5;
       _publishHud();
     }
   }
 
-  void togglePause() {
-    if (_gameOver) return;
-    _paused = !_paused;
+  void togglePause() => _setPaused(!_paused);
+
+  void pauseRace() => _setPaused(true);
+
+  void _setPaused(bool value) {
+    if (_gameOver || _trial.finished || _paused == value) return;
+    _paused = value;
+    _clearInput();
     _publishHud();
   }
 
+  void _clearInput() {
+    _throttle = false;
+    _brake = false;
+  }
+
   void restart() {
-    _targetLane = 1;
-    _score = 0;
+    _targetLane = HighwayScene.laneCount ~/ 2;
     _overtakePoints = 0;
     _lives = 3;
-    _speedKmh = _cruiseSpeedKmh;
-    _distanceKm = 0;
+    _trial.reset();
     _nitroClock = 0;
     _nitroCharge = 0;
-    _spawnClock = 1.0;
+    _spawnClock = 1;
+    _hudClock = 0;
+    _cameraClock = 0;
     _paused = false;
-    _gameOver = false;
-    _bike.position = Vector3(0, _bikeBaseY, 4.0);
-    for (final car in _traffic) {
-      car
-        ..active = false
-        ..counted = false
-        ..component.position.z = -1000;
-    }
+    _clearInput();
+    _rider.reset();
+    _highway.reset();
+    _updateView();
+    _resetObstacles();
     _publishHud();
   }
 
   void _publishHud() {
     hud.value = MotoHudState(
-      speedKmh: _speedKmh.round(),
-      score: _score,
-      distanceKm: _distanceKm,
+      speedKmh: _rider.speedKmh.round(),
+      score: _trial.meters.round() + _overtakePoints,
+      distanceKm: _trial.meters / 1000,
       nitroCharge: _nitroCharge,
       nitroActive: _nitroClock > 0,
       lives: _lives,
       paused: _paused,
       gameOver: _gameOver,
+      finished: _trial.finished && !_gameOver,
+      timeMs: _trial.milliseconds,
     );
   }
 
@@ -369,109 +422,86 @@ class FlameMotoGame extends FlameGame3D<World3D, CameraComponent3D> {
     initializationError.dispose();
     super.onRemove();
   }
-
-  Component3D _fallbackTrafficCar() => _FallbackTrafficCar();
 }
 
-class _TrafficModel extends Component3D {
-  _TrafficModel({
-    required Model model,
-    required double scale,
-    required Vector3 offset,
-  }) : super(
-         children: [
-           ModelComponent(
-             model: model,
-             scale: Vector3.all(scale),
-             position: offset,
-           ),
-         ],
-       );
+enum _TrafficKind {
+  car(2.4, 1.05),
+  truck(4.55, 1.40),
+  barrier(0.85, 0.98);
+
+  const _TrafficKind(this.collisionLength, this.collisionWidth);
+  final double collisionLength;
+  final double collisionWidth;
 }
 
-class _MotorcycleModel extends Component3D {
-  factory _MotorcycleModel({
-    required Model model,
-    required double scale,
-    required Vector3 offset,
-  }) {
-    final mesh = ModelComponent(
-      model: model,
-      scale: Vector3.all(scale),
-      position: offset,
-    );
-    mesh.rotation.setAxisAngle(Vector3(0, 1, 0), math.pi);
-    return _MotorcycleModel._(mesh);
-  }
+class _RoadObstacle {
+  _RoadObstacle(
+    this.component, {
+    required this.baseY,
+    this.kind = _TrafficKind.car,
+  });
 
-  _MotorcycleModel._(ModelComponent mesh) : super(children: [mesh]);
-}
-
-class _FallbackTrafficCar extends Component3D {
-  _FallbackTrafficCar()
-      : super(
-          children: [
-            MeshComponent(
-              position: Vector3(0, 0.34, 0),
-              mesh: CuboidMesh(
-                size: Vector3(0.9, 0.55, 1.65),
-                material: SpatialMaterial(
-                  albedoTexture: ColorTexture(const Color(0xFFEF6C00)),
-                ),
-              ),
-            ),
-            MeshComponent(
-              position: Vector3(0, 0.68, -0.1),
-              mesh: CuboidMesh(
-                size: Vector3(0.68, 0.28, 0.66),
-                material: SpatialMaterial(
-                  albedoTexture: ColorTexture(const Color(0xFF263238)),
-                ),
-              ),
-            ),
-          ],
-        );
-}
-
-class _TrafficCar {
+  final _TrafficKind kind;
   Component3D component;
-  bool active = true;
+  double baseY;
+  double offsetX = 0;
+  double offsetZ = 0;
+  double z = 0;
+  double speedKmh = 0;
+  int lane = 0;
+  bool active = false;
   bool counted = false;
 
-  _TrafficCar({required this.component});
+  void place({required int lane, required double z, required double speedKmh}) {
+    this.lane = lane;
+    this.z = z;
+    this.speedKmh = speedKmh;
+    active = true;
+    counted = false;
+    sync();
+  }
+
+  void sync() {
+    component.position.setValues(
+      HighwayScene.laneCenter(lane) + offsetX,
+      baseY,
+      active ? z + offsetZ : -2000,
+    );
+  }
+
+  void retire() {
+    active = false;
+    sync();
+  }
 }
 
-class BikePlaceholder extends Component3D {
-  BikePlaceholder()
-      : super(
-          children: [
-            MeshComponent(
-              position: Vector3(0, 0.28, 0),
-              mesh: CuboidMesh(
-                size: Vector3(0.62, 0.42, 1.08),
-                material: SpatialMaterial(
-                  albedoTexture: ColorTexture(const Color(0xFFE53935)),
-                ),
-              ),
-            ),
-            MeshComponent(
-              position: Vector3(0, 0.62, -0.18),
-              mesh: CuboidMesh(
-                size: Vector3(0.38, 0.48, 0.42),
-                material: SpatialMaterial(
-                  albedoTexture: ColorTexture(const Color(0xFF42A5F5)),
-                ),
-              ),
-            ),
-            MeshComponent(
-              position: Vector3(0, 0.66, 0.5),
-              mesh: CuboidMesh(
-                size: Vector3(1.0, 0.08, 0.08),
-                material: SpatialMaterial(
-                  albedoTexture: ColorTexture(const Color(0xFFCFD8DC)),
-                ),
-              ),
-            ),
-          ],
-        );
+class _TrafficModel extends ModelComponent {
+  _TrafficModel(Model model, double scale, this.offset, this.bounds)
+    : super(
+        model: model,
+        scale: Vector3.all(scale),
+        rotation: Quaternion.axisAngle(Vector3(0, 1, 0), math.pi),
+      );
+
+  final Vector3 offset;
+  final Aabb3 bounds;
+  final _worldBounds = Aabb3();
+
+  @override
+  bool shouldCull(CameraComponent3D camera) {
+    final x = position.x - offset.x;
+    final y = position.y - offset.y;
+    final z = position.z - offset.z;
+    _worldBounds.min.setValues(
+      bounds.min.x + x,
+      bounds.min.y + y,
+      bounds.min.z + z,
+    );
+    _worldBounds.max.setValues(
+      bounds.max.x + x,
+      bounds.max.y + y,
+      bounds.max.z + z,
+    );
+    return camera.frustum.intersectsWithAabb3(_worldBounds);
+  }
 }
