@@ -9,6 +9,9 @@ import 'package:flame_3d/game.dart';
 import 'package:flame_3d/model.dart';
 import 'package:flame_3d/parser.dart';
 import 'package:flutter/material.dart';
+import '../core/graphics_support.dart';
+import '../core/scene_material.dart';
+import '../game/rider_model.dart';
 import '../utils/model_geometry.dart';
 
 String _flameAssetKey(String path) {
@@ -23,12 +26,14 @@ class FlameModelPreview extends StatefulWidget {
   final String assetPath;
   final double height;
   final Color backgroundColor;
+  final bool inspection;
 
   const FlameModelPreview({
     super.key,
     required this.assetPath,
     this.height = 190,
     this.backgroundColor = const Color(0xFFD8DEE7),
+    this.inspection = false,
   });
 
   @override
@@ -36,7 +41,7 @@ class FlameModelPreview extends StatefulWidget {
 }
 
 class _FlameModelPreviewState extends State<FlameModelPreview> {
-  late FlameModelPreviewGame _game;
+  FlameModelPreviewGame? _game;
 
   @override
   void initState() {
@@ -44,22 +49,33 @@ class _FlameModelPreviewState extends State<FlameModelPreview> {
     _game = _createGame();
   }
 
-  FlameModelPreviewGame _createGame() => FlameModelPreviewGame(
-        assetPath: widget.assetPath,
-        backgroundColor: widget.backgroundColor,
-      );
+  FlameModelPreviewGame? _createGame() => tryCreate3D(
+    () => FlameModelPreviewGame(
+      assetPath: widget.assetPath,
+      backgroundColor: widget.backgroundColor,
+      autoRotate: !widget.inspection,
+    ),
+  );
 
   @override
   void didUpdateWidget(covariant FlameModelPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.assetPath != widget.assetPath ||
-        oldWidget.backgroundColor != widget.backgroundColor) {
+        oldWidget.backgroundColor != widget.backgroundColor ||
+        oldWidget.inspection != widget.inspection) {
       _game = _createGame();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final game = _game;
+    if (game == null) {
+      return SizedBox(
+        height: widget.height,
+        child: const Center(child: Text('Vista 3D no disponible')),
+      );
+    }
     return SizedBox(
       height: widget.height,
       width: double.infinity,
@@ -67,15 +83,15 @@ class _FlameModelPreviewState extends State<FlameModelPreview> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            GameWidget<FlameModelPreviewGame>(game: _game),
+            GameWidget<FlameModelPreviewGame>(key: ObjectKey(game), game: game),
             ValueListenableBuilder<String?>(
-              valueListenable: _game.loadError,
+              valueListenable: game.loadError,
               builder: (context, error, child) => error != null
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(
-                          'No se pudo cargar el modelo 3D\n$error',
+                          error,
                           textAlign: TextAlign.center,
                           maxLines: 4,
                           overflow: TextOverflow.ellipsis,
@@ -88,7 +104,7 @@ class _FlameModelPreviewState extends State<FlameModelPreview> {
                     )
                   : child ?? const SizedBox.shrink(),
               child: ValueListenableBuilder<bool>(
-                valueListenable: _game.modelLoaded,
+                valueListenable: game.modelLoaded,
                 builder: (context, loaded, _) => loaded
                     ? const SizedBox.shrink()
                     : const Center(
@@ -96,6 +112,36 @@ class _FlameModelPreviewState extends State<FlameModelPreview> {
                       ),
               ),
             ),
+            if (widget.inspection)
+              Positioned(
+                bottom: 6,
+                right: 6,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: game.modelLoaded,
+                  builder: (context, loaded, _) => loaded
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton.filledTonal(
+                              tooltip: 'Alejar modelo',
+                              onPressed: () => game.zoom(1.2),
+                              icon: const Icon(Icons.zoom_out),
+                            ),
+                            IconButton.filledTonal(
+                              tooltip: 'Acercar modelo',
+                              onPressed: () => game.zoom(1 / 1.2),
+                              icon: const Icon(Icons.zoom_in),
+                            ),
+                            IconButton.filledTonal(
+                              tooltip: 'Centrar modelo',
+                              onPressed: game.resetView,
+                              icon: const Icon(Icons.center_focus_strong),
+                            ),
+                          ],
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
           ],
         ),
       ),
@@ -108,6 +154,7 @@ class FlameModelPreviewGame extends FlameGame3D<World3D, CameraComponent3D>
   FlameModelPreviewGame({
     required this.assetPath,
     required Color backgroundColor,
+    required this.autoRotate,
   }) : super(
          world: World3D(clearColor: backgroundColor),
          camera: CameraComponent3D(
@@ -119,53 +166,117 @@ class FlameModelPreviewGame extends FlameGame3D<World3D, CameraComponent3D>
        );
 
   final String assetPath;
+  final bool autoRotate;
   final ValueNotifier<bool> modelLoaded = ValueNotifier(false);
   final ValueNotifier<String?> loadError = ValueNotifier(null);
-  ModelComponent? _model;
-  double _rotation = 0.35;
+  static final Map<String, Future<Model>> _modelCache = {};
+  final _keyLight = LightComponent.point(
+    position: Vector3(3, 3, 4),
+    intensity: 55,
+  );
+  final _fillLight = LightComponent.point(intensity: 35);
+
+  double _yaw = 0.45;
+  double _pitch = 0.25;
+  double _zoom = 1;
+  double _aspect = 1;
   bool _dragging = false;
+  bool _removed = false;
 
   @override
   Future<void> onLoad() async {
     try {
       await super.onLoad();
-      final model = await ModelParser.parse(_flameAssetKey(assetPath))
-          .timeout(const Duration(seconds: 60));
+      final model = await _loadModel(
+        _flameAssetKey(assetPath),
+      ).timeout(const Duration(seconds: 60));
+      if (_removed) return;
       final bounds = calculateModelBounds(model);
-      final size = Vector3(
-        bounds.max.x - bounds.min.x,
-        bounds.max.y - bounds.min.y,
-        bounds.max.z - bounds.min.z,
-      );
-      final longestSide = math.max(size.x, math.max(size.y, size.z));
-      final scale = 2.4 / math.max(longestSide, 0.001);
-      _model = ModelComponent(
+      final diameter = (bounds.max - bounds.min).length;
+      if (!diameter.isFinite || diameter <= 0)
+        throw const FormatException('Modelo sin geometría visible');
+      final scale = 2.4 / diameter;
+      final preview = _PreviewModel(
         model: model,
         scale: Vector3.all(scale),
-        position: Vector3(
-          -(bounds.min.x + bounds.max.x) * 0.5 * scale,
-          -(bounds.min.y + bounds.max.y) * 0.5 * scale,
-          -(bounds.min.z + bounds.max.z) * 0.5 * scale,
-        ),
+        position: (bounds.min + bounds.max) * (-0.5 * scale),
       );
-      world.addAll([LightComponent.ambient(intensity: 1.5), _model!]);
+      _positionCamera();
+      world.addAll([
+        LightComponent.ambient(intensity: autoRotate ? 1.5 : 10),
+        if (!autoRotate) ...[_keyLight, _fillLight],
+        preview,
+      ]);
       modelLoaded.value = true;
     } on TimeoutException {
-      loadError.value = 'La carga superó 60 segundos. Comprueba el tamaño del archivo y la compatibilidad gráfica del dispositivo.';
+      if (!_removed)
+        loadError.value = 'El modelo 3D tardó demasiado en cargar.';
     } catch (error) {
-      loadError.value = error.toString();
+      if (_removed) return;
+      debugPrint('No se pudo cargar $assetPath: $error');
+      loadError.value = 'No se pudo abrir el modelo 3D.';
     }
+  }
+
+  static Future<Model> _loadModel(String key) async {
+    if (key == riderModelAsset) return loadRiderModel();
+    final request = _modelCache.remove(key) ?? _parseModel(key);
+    _modelCache[key] = request;
+    if (_modelCache.length > 3) _modelCache.remove(_modelCache.keys.first);
+    try {
+      return await request;
+    } catch (_) {
+      if (identical(_modelCache[key], request)) _modelCache.remove(key);
+      rethrow;
+    }
+  }
+
+  static Future<Model> _parseModel(String key) async {
+    final model = await ModelParser.parse(key);
+    configureModelMaterials(model);
+    return model;
+  }
+
+  @override
+  void onGameResize(Vector2 size) {
+    super.onGameResize(size);
+    if (size.x <= 0 || size.y <= 0) return;
+    _aspect = size.x / size.y;
+    _positionCamera();
+  }
+
+  void _positionCamera() {
+    final halfVertical = camera.fovY * math.pi / 360;
+    final halfHorizontal = math.atan(math.tan(halfVertical) * _aspect);
+    final distance =
+        1.28 * _zoom / math.sin(math.min(halfVertical, halfHorizontal));
+    final horizontal = math.cos(_pitch) * distance;
+    camera.position.setValues(
+      math.sin(_yaw) * horizontal,
+      math.sin(_pitch) * distance,
+      math.cos(_yaw) * horizontal,
+    );
+    _fillLight.position.setValues(math.sin(_yaw) * 3, 2, math.cos(_yaw) * 3);
+  }
+
+  void zoom(double factor) {
+    _zoom = (_zoom * factor).clamp(0.58, 1.8);
+    _positionCamera();
+  }
+
+  void resetView() {
+    _yaw = 0.45;
+    _pitch = 0.25;
+    _zoom = 1;
+    _positionCamera();
   }
 
   @override
   void update(double dt) {
     super.update(dt);
-    if (!_dragging) {
-      final model = _model;
-      if (model != null) {
-        _rotation = (_rotation + dt * 0.35) % (math.pi * 2);
-        model.rotation.setAxisAngle(Vector3(0, 1, 0), _rotation);
-      }
+    if (autoRotate && !_dragging) {
+      _yaw = (_yaw + dt * 0.35) % (math.pi * 2);
+      _positionCamera();
     }
   }
 
@@ -177,8 +288,9 @@ class FlameModelPreviewGame extends FlameGame3D<World3D, CameraComponent3D>
 
   @override
   void onDragUpdate(DragUpdateEvent event) {
-    _rotation = (_rotation + event.deviceDelta.x * 0.008) % (math.pi * 2);
-    _model?.rotation.setAxisAngle(Vector3(0, 1, 0), _rotation);
+    _yaw = (_yaw - event.deviceDelta.x * 0.008) % (math.pi * 2);
+    _pitch = (_pitch + event.deviceDelta.y * 0.008).clamp(-1.25, 1.25);
+    _positionCamera();
     super.onDragUpdate(event);
   }
 
@@ -196,8 +308,20 @@ class FlameModelPreviewGame extends FlameGame3D<World3D, CameraComponent3D>
 
   @override
   void onRemove() {
+    _removed = true;
     modelLoaded.dispose();
     loadError.dispose();
     super.onRemove();
   }
+}
+
+class _PreviewModel extends ModelComponent {
+  _PreviewModel({
+    required super.model,
+    required super.scale,
+    required super.position,
+  });
+
+  @override
+  bool shouldCull(CameraComponent3D camera) => true;
 }

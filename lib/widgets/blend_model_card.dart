@@ -86,7 +86,11 @@ class BlendModelViewerCard extends StatelessWidget {
           ),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: FlameModelPreview(assetPath: modelPath, height: 190),
+            child: FlameModelPreview(
+              assetPath: modelPath,
+              height: 220,
+              inspection: true,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
@@ -100,9 +104,7 @@ class BlendModelViewerCard extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Arrastra el modelo para girarlo · GLB optimizado para móvil',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    'Arrastra para girar el modelo. Usa el zoom para ver los detalles.',
                     style: const TextStyle(
                       fontSize: 10,
                       color: Color(0xFFA5B4FC),

@@ -19,8 +19,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
 
   void _openPartBottomSheet(BuildContext context, MotorcyclePart part) {
     final store = MotoStoreProvider.of(context);
-    final matchingProducts =
-        kProducts.where((p) => p.partId == part.id).toList();
+    final matchingProducts = kProducts
+        .where((p) => p.partId == part.id)
+        .toList();
 
     showModalBottomSheet(
       context: context,
@@ -39,181 +40,195 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           builder: (_, controller) {
             return Padding(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.white24,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 15,
-                        backgroundColor: MotoColors.electricBlue,
-                        child: Text(
-                          '${part.number}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+              child: CustomScrollView(
+                controller: controller,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            Text(
-                              part.name,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w900,
+                            CircleAvatar(
+                              radius: 15,
+                              backgroundColor: MotoColors.electricBlue,
+                              child: Text(
+                                '${part.number}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                            Text(
-                              'Sistema: ${part.systemGroup}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFFA5B4FC),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    part.name,
+                                    style: const TextStyle(
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Sistema: ${part.systemGroup}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFFA5B4FC),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    part.description,
-                    style: const TextStyle(fontSize: 12, color: Colors.white70),
-                  ),
-                  if (matchingProducts.any((p) => p.has3dModel)) ...[
-                    const SizedBox(height: 8),
-                    BlendModelViewerCard(
-                      modelName: matchingProducts.firstWhere((p) => p.has3dModel).name,
-                      modelPath: matchingProducts.firstWhere((p) => p.has3dModel).blendModelPath!,
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Text(
-                    'Repuestos disponibles (${matchingProducts.length})',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF818CF8),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.separated(
-                      controller: controller,
-                      itemCount: matchingProducts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, idx) {
-                        final prod = matchingProducts[idx];
-                        final compat =
-                            prod.compatibleBrands.contains(store.selectedBrandId);
-                        return Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: MotoColors.darkBlue.withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: MotoColors.electricBlue.withOpacity(0.35),
-                            ),
+                        const SizedBox(height: 8),
+                        Text(
+                          part.description,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.white70,
                           ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: InkWell(
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) =>
-                                            ProductDetailScreen(product: prod),
-                                      ),
-                                    );
-                                  },
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${prod.partBrand} · ${compat ? "Compatible ${store.activeBrand.name}" : "Referencia general"}',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: compat
-                                              ? Colors.greenAccent
-                                              : Colors.white60,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        prod.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        '${formatCOP(prod.price)} · ${prod.stockStatus}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: Color(0xFFC7D2FE),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: MotoColors.electricBlue,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                ),
-                                onPressed: () {
-                                  store.addToCart(prod);
+                        ),
+                        if (matchingProducts.any((p) => p.has3dModel)) ...[
+                          const SizedBox(height: 8),
+                          BlendModelViewerCard(
+                            modelName: matchingProducts
+                                .firstWhere((p) => p.has3dModel)
+                                .name,
+                            modelPath: matchingProducts
+                                .firstWhere((p) => p.has3dModel)
+                                .blendModelPath!,
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        Text(
+                          'Repuestos disponibles (${matchingProducts.length})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF818CF8),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                  SliverList.separated(
+                    itemCount: matchingProducts.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final prod = matchingProducts[idx];
+                      final compat = prod.compatibleBrands.contains(
+                        store.selectedBrandId,
+                      );
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: MotoColors.darkBlue.withOpacity(0.4),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: MotoColors.electricBlue.withOpacity(0.35),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                onTap: () {
                                   Navigator.pop(ctx);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      backgroundColor: MotoColors.darkBlue,
-                                      content: Text('${prod.name} agregado al carrito'),
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          ProductDetailScreen(product: prod),
                                     ),
                                   );
                                 },
-                                child: const Text(
-                                  '+ Carrito',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${prod.partBrand} · ${compat ? "Compatible ${store.activeBrand.name}" : "Referencia general"}',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: compat
+                                            ? Colors.greenAccent
+                                            : Colors.white60,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      prod.name,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${formatCOP(prod.price)} · ${prod.stockStatus}',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFC7D2FE),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: MotoColors.electricBlue,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              onPressed: () {
+                                store.addToCart(prod);
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: MotoColors.darkBlue,
+                                    content: Text(
+                                      '${prod.name} agregado al carrito',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                '+ Carrito',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

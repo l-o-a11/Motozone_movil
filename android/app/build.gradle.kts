@@ -11,12 +11,6 @@ android {
     buildToolsVersion = "36.1.0"
     ndkVersion = flutter.ndkVersion
 
-    packaging {
-        jniLibs {
-            keepDebugSymbols.add("**/*.so")
-        }
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

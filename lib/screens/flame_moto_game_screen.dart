@@ -1,62 +1,177 @@
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import '../core/graphics_support.dart';
 import '../game/flame_moto_game.dart';
+import '../game/time_ranking.dart';
+import '../game/time_trial.dart';
 import '../state/moto_store.dart';
 import '../theme/moto_theme.dart';
 
 class FlameMotoGameScreen extends StatefulWidget {
-  const FlameMotoGameScreen({super.key});
+  const FlameMotoGameScreen({super.key, this.active = true});
+
+  final bool active;
 
   @override
   State<FlameMotoGameScreen> createState() => _FlameMotoGameScreenState();
 }
 
 class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
-  late final FlameMotoGame _game;
+  late final FlameMotoGame? _game = tryCreate3D(FlameMotoGame.new);
+  late final AppLifecycleListener _lifecycle;
+  int? _swipePointer;
   double? _swipeStartX;
+  final _ranking = TimeRanking();
+  Future<List<int>?>? _lastSave;
+  bool _resultRecorded = false;
 
   @override
   void initState() {
     super.initState();
-    _game = FlameMotoGame();
-    _game.hud.addListener(_handleHudChange);
+    _game?.hud.addListener(_handleHudChange);
+    _lifecycle = AppLifecycleListener(onInactive: _pauseRace);
+  }
+
+  @override
+  void didUpdateWidget(covariant FlameMotoGameScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      _game?.resumeEngine();
+    } else {
+      _pauseRace();
+      _game?.pauseEngine();
+    }
+  }
+
+  void _pauseRace() {
+    _swipePointer = null;
+    _swipeStartX = null;
+    _game?.pauseRace();
   }
 
   void _handleHudChange() {
-    final current = _game.hud.value;
-    if (!current.gameOver) return;
+    final current = _game!.hud.value;
+    if (!current.gameOver && !current.finished) {
+      _resultRecorded = false;
+      return;
+    }
+    if (_resultRecorded) return;
+    _resultRecorded = true;
     MotoStoreProvider.of(context).submitGameScore(current.score);
+    if (current.finished) _lastSave = _saveTime(current.timeMs);
+  }
+
+  Future<List<int>?> _saveTime(int time) async {
+    try {
+      return await _ranking.record(time);
+    } catch (error) {
+      debugPrint('No se pudo guardar el tiempo: $error');
+      return null;
+    }
+  }
+
+  Future<void> _showRanking() async {
+    _pauseRace();
+    final times = _lastSave ?? _ranking.load();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ranking local · 1 km'),
+        scrollable: true,
+        content: FutureBuilder<List<int>?>(
+          future: times,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final ranking = snapshot.data;
+            if (snapshot.hasError || ranking == null) {
+              return const Text('No se pudo leer o guardar el ranking.');
+            }
+            if (ranking.isEmpty) {
+              return const Text(
+                'Completa 1 km para registrar tu primer tiempo.',
+              );
+            }
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, time) in ranking.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('${index + 1}'),
+                        Text(formatRaceTime(time)),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+    if (mounted) _lastSave = null;
   }
 
   @override
   void dispose() {
-    _game.hud.removeListener(_handleHudChange);
+    _lifecycle.dispose();
+    _game?.hud.removeListener(_handleHudChange);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final game = _game;
+    if (game == null) {
+      return const _GameStatus('El juego 3D requiere Flutter GPU e Impeller.');
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
         Listener(
-          onPointerDown: (event) => _swipeStartX = event.position.dx,
+          onPointerDown: (event) {
+            if (_swipePointer != null) return;
+            _swipePointer = event.pointer;
+            _swipeStartX = event.position.dx;
+          },
           onPointerUp: (event) {
+            if (_swipePointer != event.pointer) return;
             final startX = _swipeStartX;
+            _swipePointer = null;
             _swipeStartX = null;
             if (startX == null) return;
             final deltaX = event.position.dx - startX;
-            if (deltaX.abs() > 48) _game.moveLane(deltaX < 0 ? -1 : 1);
+            if (deltaX.abs() > 48) game.moveLane(deltaX < 0 ? -1 : 1);
           },
-          onPointerCancel: (_) => _swipeStartX = null,
-          child: GameWidget<FlameMotoGame>(game: _game),
+          onPointerCancel: (event) {
+            if (_swipePointer != event.pointer) return;
+            _swipePointer = null;
+            _swipeStartX = null;
+          },
+          child: GameWidget<FlameMotoGame>(
+            game: game,
+            loadingBuilder: (_) => const _GameStatus('Cargando la carretera…'),
+            errorBuilder: (_, error) =>
+                const _GameStatus('No se pudo cargar la escena 3D.'),
+          ),
         ),
         ValueListenableBuilder<String?>(
-          valueListenable: _game.initializationError,
+          valueListenable: game.initializationError,
           builder: (context, error, _) => error == null
               ? const SizedBox.shrink()
               : Positioned(
-                  top: 68,
+                  top: 111,
                   left: 14,
                   right: 14,
                   child: IgnorePointer(
@@ -83,7 +198,7 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                 ),
         ),
         ValueListenableBuilder<MotoHudState>(
-          valueListenable: _game.hud,
+          valueListenable: game.hud,
           builder: (context, hud, _) => Stack(
             children: [
               Positioned(
@@ -100,16 +215,48 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                     const SizedBox(width: 8),
                     _HudPanel(label: 'PUNTOS', value: '${hud.score}'),
                     const SizedBox(width: 8),
-                    _HudPanel(
-                      label: 'VIDAS',
-                      value: '♥ ${hud.lives}',
-                      valueColor: Colors.redAccent,
+                    Flexible(
+                      child: _HudPanel(
+                        label: 'DISTANCIA',
+                        value: hud.distanceKm.toStringAsFixed(2),
+                        suffix: 'km',
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Vidas',
+                      child: Text(
+                        '♥ ${hud.lives}',
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                     const Spacer(),
                     IconButton.filledTonal(
                       tooltip: hud.paused ? 'Continuar' : 'Pausar',
-                      onPressed: _game.togglePause,
+                      onPressed: game.togglePause,
                       icon: Icon(hud.paused ? Icons.play_arrow : Icons.pause),
+                    ),
+                  ],
+                ),
+              ),
+              Positioned(
+                top: 64,
+                left: 14,
+                right: 14,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _HudPanel(
+                      label: 'META 1 KM',
+                      value: formatRaceTime(hud.timeMs),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Ranking de tiempos',
+                      onPressed: _showRanking,
+                      icon: const Icon(Icons.emoji_events_outlined),
                     ),
                   ],
                 ),
@@ -127,19 +274,19 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                       _DriveButton(
                         icon: Icons.chevron_left,
                         label: 'IZQUIERDA',
-                        onTap: () => _game.moveLane(-1),
+                        onTap: () => game.moveLane(-1),
                       ),
                       _DriveButton(
                         icon: Icons.speed,
                         label: 'ACELERAR',
                         hold: true,
-                        onHoldChanged: _game.setThrottle,
+                        onHoldChanged: game.setThrottle,
                       ),
                       _DriveButton(
                         icon: Icons.stop_circle_outlined,
                         label: 'FRENAR',
                         hold: true,
-                        onHoldChanged: _game.setBrake,
+                        onHoldChanged: game.setBrake,
                       ),
                       _DriveButton(
                         icon: Icons.bolt,
@@ -148,18 +295,18 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                             : 'NITRO ${(hud.nitroCharge * 100).round()}%',
                         active: hud.nitroActive || hud.nitroCharge >= 1,
                         progress: hud.nitroCharge,
-                        onTap: _game.activateNitro,
+                        onTap: game.activateNitro,
                       ),
                       _DriveButton(
                         icon: Icons.chevron_right,
                         label: 'DERECHA',
-                        onTap: () => _game.moveLane(1),
+                        onTap: () => game.moveLane(1),
                       ),
                     ],
                   ),
                 ),
               ),
-              if (hud.paused || hud.gameOver)
+              if (hud.paused || hud.gameOver || hud.finished)
                 Positioned.fill(
                   child: ColoredBox(
                     color: const Color(0xB8000615),
@@ -168,7 +315,10 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            hud.gameOver ? 'FIN DE CARRERA' : 'PAUSA',
+                            hud.finished
+                                ? 'META COMPLETADA'
+                                : (hud.gameOver ? 'FIN DE CARRERA' : 'PAUSA'),
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 28,
                               fontWeight: FontWeight.w900,
@@ -177,18 +327,31 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Puntuación ${hud.score} · ${hud.distanceKm.toStringAsFixed(2)} km',
+                            hud.finished
+                                ? formatRaceTime(hud.timeMs)
+                                : 'Puntuación ${hud.score} · ${hud.distanceKm.toStringAsFixed(2)} km',
                             style: const TextStyle(color: Colors.white70),
                           ),
                           const SizedBox(height: 18),
                           FilledButton.icon(
-                            onPressed: hud.gameOver
-                                ? _game.restart
-                                : _game.togglePause,
+                            onPressed: hud.gameOver || hud.finished
+                                ? game.restart
+                                : game.togglePause,
                             icon: Icon(
-                              hud.gameOver ? Icons.replay : Icons.play_arrow,
+                              hud.gameOver || hud.finished
+                                  ? Icons.replay
+                                  : Icons.play_arrow,
                             ),
-                            label: Text(hud.gameOver ? 'REINTENTAR' : 'SEGUIR'),
+                            label: Text(
+                              hud.finished
+                                  ? 'NUEVA CARRERA'
+                                  : (hud.gameOver ? 'REINTENTAR' : 'SEGUIR'),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _showRanking,
+                            icon: const Icon(Icons.emoji_events_outlined),
+                            label: const Text('Ranking de tiempos'),
                           ),
                         ],
                       ),
@@ -203,18 +366,26 @@ class _FlameMotoGameScreenState extends State<FlameMotoGameScreen> {
   }
 }
 
+class _GameStatus extends StatelessWidget {
+  const _GameStatus(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(message, textAlign: TextAlign.center),
+    ),
+  );
+}
+
 class _HudPanel extends StatelessWidget {
   final String label;
   final String value;
   final String? suffix;
-  final Color? valueColor;
 
-  const _HudPanel({
-    required this.label,
-    required this.value,
-    this.suffix,
-    this.valueColor,
-  });
+  const _HudPanel({required this.label, required this.value, this.suffix});
 
   @override
   Widget build(BuildContext context) {
@@ -223,8 +394,9 @@ class _HudPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xDD080B18),
         borderRadius: BorderRadius.circular(12),
-        border:
-            Border.all(color: MotoColors.electricBlue.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: MotoColors.electricBlue.withValues(alpha: 0.4),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,19 +414,16 @@ class _HudPanel extends StatelessWidget {
           Text.rich(
             TextSpan(
               text: value,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 15,
-                color: valueColor ?? Colors.white,
+                color: Colors.white,
                 fontWeight: FontWeight.w900,
               ),
               children: [
                 if (suffix != null)
                   TextSpan(
                     text: ' $suffix',
-                    style: const TextStyle(
-                      fontSize: 8,
-                      color: Colors.white70,
-                    ),
+                    style: const TextStyle(fontSize: 8, color: Colors.white70),
                   ),
               ],
             ),
@@ -286,12 +455,21 @@ class _DriveButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.opaque,
-      onTap: hold ? null : onTap,
-      onTapDown: hold ? (_) => onHoldChanged?.call(true) : null,
-      onTapUp: hold ? (_) => onHoldChanged?.call(false) : null,
-      onTapCancel: hold ? () => onHoldChanged?.call(false) : null,
+      onPointerDown: (_) {
+        if (hold) {
+          onHoldChanged?.call(true);
+        } else {
+          onTap?.call();
+        }
+      },
+      onPointerUp: (_) {
+        if (hold) onHoldChanged?.call(false);
+      },
+      onPointerCancel: (_) {
+        if (hold) onHoldChanged?.call(false);
+      },
       child: Container(
         width: 56,
         height: 68,
@@ -299,7 +477,8 @@ class _DriveButton extends StatelessWidget {
           color: active ? const Color(0xE0456815) : const Color(0xDD101629),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-              color: MotoColors.electricBlue.withValues(alpha: 0.75)),
+            color: MotoColors.electricBlue.withValues(alpha: 0.75),
+          ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
